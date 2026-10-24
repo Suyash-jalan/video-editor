@@ -9,7 +9,10 @@ const commands = [
   [process.execPath, [pnpmCli, '--filter', '@cutline/api', 'dev']],
   [process.execPath, [pnpmCli, '--filter', '@cutline/web', 'dev']],
   [process.execPath, [pnpmCli, '--filter', '@cutline/worker-media', 'dev']],
-  [process.env.PYTHON_PATH ?? 'python', ['-u', resolve('apps/worker-ml/main.py')]],
+  [
+    process.env.PYTHON_PATH ?? 'python',
+    ['-u', resolve('apps/worker-ml/main.py')],
+  ],
 ];
 const children = [];
 let stopping = false;
@@ -19,14 +22,34 @@ function stop(code) {
   process.exitCode = code;
   for (const child of children) {
     if (!child.pid) continue;
-    if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-    else { try { process.kill(-child.pid, 'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') console.error(error); } }
+    if (process.platform === 'win32')
+      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+        windowsHide: true,
+        stdio: 'ignore',
+      });
+    else {
+      try {
+        process.kill(-child.pid, 'SIGTERM');
+      } catch (error) {
+        if (error.code !== 'ESRCH') console.error(error);
+      }
+    }
   }
 }
 for (const [command, args] of commands) {
-  const child = spawn(command, args, { stdio: 'inherit', env: process.env, detached: process.platform !== 'win32', windowsHide: true });
+  const child = spawn(command, args, {
+    stdio: 'inherit',
+    env: process.env,
+    detached: process.platform !== 'win32',
+    windowsHide: true,
+  });
   children.push(child);
-  child.once('error', (error) => { console.error(error); stop(1); });
-  child.once('exit', (code) => { if (!stopping) stop(code ?? 1); });
+  child.once('error', (error) => {
+    console.error(error);
+    stop(1);
+  });
+  child.once('exit', (code) => {
+    if (!stopping) stop(code ?? 1);
+  });
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => stop(0));

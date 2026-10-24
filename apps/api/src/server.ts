@@ -2,6 +2,14 @@ import { buildApp } from './app';
 import { configSchema } from './config';
 const config = configSchema.parse(process.env);
 const app = await buildApp({ config });
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { void app.close().then(() => process.exit(0)); });
-try { await app.listen({ host: config.HOST, port: config.PORT }); }
-catch (error) { app.log.error(error); process.exitCode = 1; await app.close(); }
+for (const signal of ['SIGINT', 'SIGTERM'] as const)
+  process.once(signal, () => {
+    void app.close().then(() => process.exit(0));
+  });
+try {
+  await app.listen({ host: config.HOST, port: config.PORT });
+} catch (error) {
+  app.log.error(error);
+  process.exitCode = 1;
+  await app.close();
+}

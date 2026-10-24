@@ -43,3 +43,10 @@ validate intermediate arithmetic and rational frame rates as well as inputs.
 
 The foundation screen uses centralized CSS custom properties for warm-neutral
 surfaces and a magenta accent. Tailwind token integration belongs to phase 3.
+
+## D007 — Explicit script invocation for diagnostics
+
+pnpm 11 has a built-in doctor command that takes precedence over package scripts.
+Use `pnpm run doctor`; all docs and CI use that spelling. Alternative: downgrade
+pnpm just to reclaim the command. Explicit invocation avoids that toolchain change.
+Build-script permission uses pnpm 11's allowBuilds map and permits only esbuild.

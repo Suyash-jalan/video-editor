@@ -13,7 +13,7 @@ Linux containers, and FFmpeg/ffprobe. Start Docker Desktop first.
 ```sh
 pnpm install
 docker compose up -d
-pnpm doctor
+pnpm run doctor
 pnpm dev
 ```
 
@@ -34,16 +34,16 @@ flowchart LR
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| pnpm dev | Run four app processes with local defaults |
-| pnpm doctor | Check runtime tools and real service connectivity |
-| pnpm fixtures | Generate a six-second color/sine MP4 via FFmpeg |
-| pnpm test:coverage | Unit tests and coverage report |
-| pnpm lint / pnpm typecheck | Source and type checks |
-| pnpm format:check | Formatting check |
-| pnpm build | Production web build |
-| docker compose logs | Inspect service/init-job failures |
+| Command                    | Purpose                                           |
+| -------------------------- | ------------------------------------------------- |
+| pnpm dev                   | Run four app processes with local defaults        |
+| pnpm run doctor            | Check runtime tools and real service connectivity |
+| pnpm fixtures              | Generate a six-second color/sine MP4 via FFmpeg   |
+| pnpm test:coverage         | Unit tests and coverage report                    |
+| pnpm lint / pnpm typecheck | Source and type checks                            |
+| pnpm format:check          | Formatting check                                  |
+| pnpm build                 | Production web build                              |
+| docker compose logs        | Inspect service/init-job failures                 |
 
 The remaining monorepo packages intentionally have no implementation yet. Their
 work is tracked by phase; no fake success API routes exist. `pnpm seed` is not yet

@@ -5,6 +5,36 @@
 Phase 0 is in progress. Do not begin phase 1 until the foundation acceptance gate
 passes. Repository was initially empty. See KNOWN_GAPS.md for implementation limits.
 
+## Verification report — 2026-10-25 (Asia/Calcutta)
+
+Implemented workspace tooling, CI configuration, local Compose services/bootstrap,
+API liveness/readiness/metrics, shared schema skeleton, structured logs, development
+status screen, four-process dev launcher, doctor, fixture generator and docs.
+
+Verified locally: dependency installation; typecheck; lint; formatting; seven unit
+tests; production web build; Compose configuration validation; production dependency
+audit (no known vulnerabilities). Generated and probed a 6.000-second MP4 containing
+640x360 H.264 video and AAC audio. Installed FFmpeg 9.0.2 with winget.
+
+Live unrestricted dev smoke test: web returned HTTP 200, /health returned 200, and
+/ready correctly returned 503 for unavailable infrastructure. All four processes
+started; media worker reported Redis connection failure rather than job readiness.
+No browser interaction or remote GitHub CI run has been verified. Coverage is
+100% lines / 76.47% branches for the current narrow schema/logger/API test scope;
+this does not measure unimplemented packages or infrastructure adapters.
+
+**Gate blocked:** Docker Desktop 4.80.0 fails during its own startup. Backend log:
+`initializing Inference manager ... dockerInference ... The file cannot be accessed
+by the system`. Docker CLI calls hang; required services cannot start. Do not reset
+Docker data as a workaround. Repair Docker Desktop, rerun Compose/doctor, then
+verify the gate before implementing phase 1. The host also exposes a Mongo listener
+without the required writable rs0; do not modify unrelated databases.
+
+pnpm 11 reserves `doctor` as a built-in. Use **pnpm run doctor** to execute this
+project's diagnostics. Fresh terminals should see the installed FFmpeg aliases;
+otherwise set FFMPEG_PATH and FFPROBE_PATH to the installed executables. The initial
+doctor run inherited the old PATH and therefore reported those tools missing.
+
 - [ ] Phase 0: foundations — source implemented; verification in progress
 - [ ] Phase 1: timeline engine and persistence
 - [ ] Phase 2: upload and ingest
@@ -21,14 +51,14 @@ passes. Repository was initially empty. See KNOWN_GAPS.md for implementation lim
 2. `pnpm install`; optionally copy `.env.example` to `.env`.
 3. `docker compose up -d` from the repository root. Init jobs bootstrap rs0 and
    the private MinIO bucket. Wait for bootstrap completion before readiness checks.
-4. `pnpm doctor`; all checks must pass for phase 0 acceptance.
+4. `pnpm run doctor`; all checks must pass for phase 0 acceptance.
 5. `pnpm dev` starts React (http://localhost:5173), API (http://127.0.0.1:4000),
    media and Python foundation processes. Ctrl+C stops the process trees.
 
 ## Test
 
 `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm test:coverage`,
-`pnpm build`, `docker compose config --quiet`, `pnpm doctor`, `pnpm fixtures`.
+`pnpm build`, `docker compose config --quiet`, `pnpm run doctor`, `pnpm fixtures`.
 API tests use dependency injection; doctor performs actual service checks.
 Run `pnpm audit --prod --audit-level high` as CI does. No remote CI pass is claimed.
 

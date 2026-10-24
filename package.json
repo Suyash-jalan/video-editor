@@ -2,8 +2,12 @@
   "name": "cutline",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@11.25.0",
-  "engines": { "node": ">=22.12", "pnpm": ">=10" },
+  "engines": {
+    "node": ">=22.12",
+    "pnpm": ">=10"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "pnpm -r --if-present build",
@@ -35,5 +39,11 @@
     "vite": "^7.2.0",
     "vitest": "^3.2.4"
   },
-  "lint-staged": { "*.{ts,tsx,js,mjs}": ["eslint --fix", "prettier --write"], "*.{json,md,yml,yaml,css,html}": "prettier --write" }
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml,css,html}": "prettier --write"
+  }
 }
