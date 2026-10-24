@@ -1,0 +1,2 @@
+# Phase 0 uses only the Python standard library.
+# TODO(phase-2): Pin faster-whisper and analysis dependencies (Python 3.11/3.12).

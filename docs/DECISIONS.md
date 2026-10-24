@@ -1,0 +1,45 @@
+# Decisions
+
+## D001 — Local monorepo and explicit phase gates
+
+Use pnpm workspaces, TypeScript, Fastify and React/Vite with Python ML processes.
+Alternatives: Nx/Turborepo and hosted application scaffolds. Direct scripts keep
+the initial dependency graph smaller and support the requested Windows-local setup.
+This product is local-only at this stage; no Sites hosting or publication is needed.
+
+## D002 — Readiness differs from liveness
+
+`/health` reports the API process; `/ready` probes a writable Mongo replica set,
+Redis, the private S3 bucket, and Qdrant, returning 503 on dependency failures.
+Alternative: return a generic healthy response. Separate checks prevent reporting
+unavailable infrastructure as working. Unit tests inject dependency probes and are
+not evidence of live infrastructure integration.
+
+## D003 — Local infrastructure and credentials
+
+Compose binds published service ports to loopback. Mongo uses a single-node rs0;
+local clients use directConnection because the replica advertises its container
+hostname. Redis persists via AOF. MinIO creates a private bucket using an idempotent
+bootstrap service. Credentials in the example are for local development only.
+Alternatives: managed services and embedded databases; these would diverge from the
+required integration environment. Production authentication/network hardening is
+not supplied by this development Compose file.
+
+## D004 — Honest foundation and provider rollout
+
+Phase 0 exposes only service status, not a simulated editor. Worker processes log
+that processors are not registered. Mock providers will be explicit and labeled in
+phase 2/5; no indexing or AI outputs are currently produced. Model identifiers live
+in configuration. Python 3.11/3.12 is recommended for later native ML dependencies;
+the current standard-library process also runs on this host's Python 3.14.
+
+## D005 — Safe tick representation
+
+Use integer numbers bounded by Number.MAX_SAFE_INTEGER with the requested
+705,600,000 ticks/second. This permits about 147 days before overflow. Phase 1 must
+validate intermediate arithmetic and rational frame rates as well as inputs.
+
+## D006 — Development design tokens
+
+The foundation screen uses centralized CSS custom properties for warm-neutral
+surfaces and a magenta accent. Tailwind token integration belongs to phase 3.

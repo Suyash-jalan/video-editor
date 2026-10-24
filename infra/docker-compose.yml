@@ -1,0 +1,56 @@
+name: cutline
+services:
+  mongo:
+    image: mongo:7.0.16
+    command: [mongod, --replSet, rs0, --bind_ip_all]
+    ports: [127.0.0.1:27017:27017]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  mongo-init:
+    image: mongo:7.0.16
+    depends_on:
+      mongo: { condition: service_healthy }
+    restart: on-failure
+    entrypoint: [mongosh, --host, mongo:27017, --quiet, --eval]
+    command:
+      - "try { rs.status() } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }; let n=0; while (!db.hello().isWritablePrimary && n++ < 60) { sleep(1000) }; if (!db.hello().isWritablePrimary) { quit(1) }"
+  redis:
+    image: redis:7.4.2-alpine
+    command: [redis-server, --appendonly, 'yes']
+    ports: [127.0.0.1:6379:6379]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      retries: 20
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: [server, /data, --console-address, ':9001']
+    environment:
+      MINIO_ROOT_USER: cutline-local
+      MINIO_ROOT_PASSWORD: cutline-local-password
+    ports: [127.0.0.1:9000:9000, 127.0.0.1:9001:9001]
+    volumes: [minio-data:/data]
+  minio-init:
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    depends_on: [minio]
+    restart: on-failure
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        until mc alias set local http://minio:9000 cutline-local cutline-local-password; do sleep 2; done
+        mc mb --ignore-existing local/cutline
+        mc anonymous set none local/cutline
+  qdrant:
+    image: qdrant/qdrant:v1.13.4
+    ports: [127.0.0.1:6333:6333]
+    volumes: [qdrant-data:/qdrant/storage]
+volumes:
+  mongo-data:
+  redis-data:
+  minio-data:
+  qdrant-data:

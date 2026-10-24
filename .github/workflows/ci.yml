@@ -1,0 +1,22 @@
+name: checks
+on: [push, pull_request]
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: pnpm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm typecheck && pnpm format:check
+      - run: pnpm test:coverage && pnpm build
+      - run: docker compose up -d
+      - run: pnpm doctor
+      - run: pnpm fixtures
+      - run: pnpm audit --prod --audit-level high
+      - if: always()
+        run: docker compose logs && docker compose down -v
