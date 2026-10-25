@@ -2,10 +2,9 @@
 
 No phase beyond foundations is implemented. This file tracks every source TODO.
 
-Docker Desktop startup was resolved by the user. MinIO Docker Hub pulls then failed;
-Compose now builds pinned upstream source, with live build/start verification in
-progress (see PROGRESS.md). Global pnpm 11.25.0 is installed and verified. FFmpeg
-fixture output and live web/API startup are verified; dependency readiness is pending.
+Docker, MinIO source builds and all doctor dependency checks now pass. Global pnpm
+11.25.0 is installed and verified. Mongo uses host port 27018 to avoid an existing
+service. FFmpeg fixture output and live web/API startup are verified.
 Remote CI and browser QA remain unverified.
 
 | Phase | Gap / source                                                                                                                                                                                              |

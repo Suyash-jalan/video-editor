@@ -6,7 +6,7 @@ export const configSchema = z.object({
   MONGO_URL: z
     .string()
     .default(
-      'mongodb://localhost:27017/cutline?replicaSet=rs0&directConnection=true',
+      'mongodb://localhost:27018/cutline?replicaSet=rs0&directConnection=true',
     ),
   REDIS_URL: z.string().url().default('redis://localhost:6379'),
   S3_ENDPOINT: z.string().url().default('http://localhost:9000'),

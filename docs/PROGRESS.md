@@ -2,6 +2,13 @@
 
 ## Current state
 
+Latest verification: Docker services are running; `pnpm run doctor` passed every
+check (Node, Docker, FFmpeg, ffprobe, Python, Mongo, Redis, storage, Qdrant).
+MinIO source builds succeeded and bootstrap created a private bucket. Mongo uses
+host port 27018 because 27017 is occupied by an unrelated service. Global pnpm
+11.25.0 is verified. The earlier environmental blockers below are resolved.
+Remote CI and browser QA are still unverified; later product phases remain unbuilt.
+
 Docker engine startup was subsequently resolved by the user. Live Compose startup
 then revealed that the MinIO Docker Hub image cannot be pulled. Compose now builds
 MinIO and mc from pinned upstream source. Build/start verification is in progress.

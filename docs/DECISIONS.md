@@ -1,5 +1,12 @@
 # Decisions
 
+## D009 — Avoid the host Mongo port conflict
+
+Publish this project's Mongo on loopback port 27018 (container port remains 27017).
+An existing host service owns 27017. Update MONGO_URL defaults consistently rather
+than stopping or reconfiguring unrelated databases. Existing .env overrides must
+also use 27018 for this Compose project.
+
 ## D008 — Build MinIO locally from upstream source
 
 Docker Hub denied access to the original MinIO image during live startup. Build
