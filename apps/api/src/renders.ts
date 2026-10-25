@@ -194,6 +194,6 @@ export async function registerRenders(
     const row = await get(request);
     if (row.status !== 'done' || !row.outputKey)
       throw new ApiError(409, 'Render is not ready');
-    return { url: await storage.signed(row.outputKey) };
+    return { url: await storage.signed(row.outputKey, true) };
   });
 }

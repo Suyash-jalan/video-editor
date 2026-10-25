@@ -35,6 +35,7 @@ interface LogRow {
   ops: Op[];
   inverse: Op[];
   actor: 'user' | 'agent';
+  agentRunId?: string;
   ts: string;
   baseVersion: number;
   fingerprint: string;
@@ -192,10 +193,12 @@ export class TimelineStore {
     input: { baseSeq: number; groupId: string; ops: Op[] },
     mode: 'edit' | 'undo' | 'redo' | 'restore' = 'edit',
     restoreSeq?: number,
+    actor: 'user' | 'agent' = 'user',
+    agentRunId?: string,
   ) {
     await this.ready();
     const fingerprint = createHash('sha256')
-      .update(JSON.stringify({ input, mode, restoreSeq }))
+      .update(JSON.stringify({ input, mode, restoreSeq, actor, agentRunId }))
       .digest('hex');
     const result = await this.client.withSession((session) =>
       session.withTransaction(async () => {
@@ -277,7 +280,8 @@ export class TimelineStore {
             groupId: input.groupId,
             ops,
             inverse: changed.inverse,
-            actor: 'user',
+            actor,
+            ...(agentRunId ? { agentRunId } : {}),
             ts: now,
             baseVersion: input.baseSeq,
             fingerprint,

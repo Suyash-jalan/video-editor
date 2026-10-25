@@ -1,5 +1,21 @@
 # API (implemented foundation)
 
+## Agent endpoints
+
+POST /projects/:id/agent/runs accepts {prompt,options?} and returns 202 {runId}.
+Options may reference a previous draft or reference asset. GET
+/projects/:id/agent/runs lists history; GET /agent/runs/:id returns the structured
+plan, actual events, warnings, draft/diff and status. POST /agent/runs/:id/commit
+appends one normal op group using the run's base sequence; stale heads return 409.
+POST /agent/runs/:id/reject discards a ready draft; /cancel stops pending planning.
+Committed groups use normal /undo and /redo. Planning never writes the timeline.
+
+Default LLM_PROVIDER=mock is deterministic offline intent matching and explicitly
+labeled. compatible uses LLM_BASE_URL, LLM_MODEL_PLANNER and optional API key with
+explicit per-million token prices; local free endpoints can set prices to 0.
+Run/project budgets reserve before calls, account returned usage (or conservative
+estimates on interrupted calls), and release unused reservations transactionally.
+
 ## Render endpoints
 
 POST /projects/:id/renders accepts {seq,preset,range?}, snapshots the requested

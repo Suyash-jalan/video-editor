@@ -15,6 +15,9 @@ interface Props {
   change: (ops: Op[]) => Promise<void>;
   busy: boolean;
   zoom: number;
+  draftDiff?:
+    | { added: string[]; removed: string[]; moved: string[]; trimmed: string[] }
+    | undefined;
 }
 export function TimelineView({
   timeline,
@@ -25,6 +28,7 @@ export function TimelineView({
   change,
   busy,
   zoom,
+  draftDiff,
 }: Props) {
   const [scroll, setScroll] = useState(0),
     [width, setWidth] = useState(1200);
@@ -148,7 +152,7 @@ export function TimelineView({
                       tabIndex={0}
                       aria-label={`Clip ${clip.id}`}
                       aria-pressed={selected.includes(clip.id)}
-                      className={`timeline-clip ${selected.includes(clip.id) ? 'selected' : ''} ${track.kind}`}
+                      className={`timeline-clip ${selected.includes(clip.id) ? 'selected' : ''} ${track.kind} ${draftDiff?.added.includes(clip.id) ? 'draft-added' : draftDiff?.trimmed.includes(clip.id) || draftDiff?.moved.includes(clip.id) ? 'draft-changed' : ''}`}
                       style={{
                         left: 160 + ticksToSeconds(clip.startTicks) * zoom,
                         width: Math.max(

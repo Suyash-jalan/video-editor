@@ -14,6 +14,7 @@ export async function buildApp(
     config?: Config;
     readiness?: () => Promise<Record<string, ServiceStatus>>;
     store?: TimelineStore;
+    backgroundWorkers?: boolean;
   } = {},
 ) {
   const config = options.config ?? configSchema.parse(process.env);
@@ -55,6 +56,11 @@ export async function buildApp(
       .send(await metrics.registry.metrics()),
   );
   app.addHook('onClose', async () => metrics.registry.clear());
-  await registerProjects(app, config, options.store);
+  await registerProjects(
+    app,
+    config,
+    options.store,
+    options.backgroundWorkers ?? false,
+  );
   return app;
 }

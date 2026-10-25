@@ -2,6 +2,16 @@
 
 ## Current state
 
+Phase 5 core now passes offline and live-local tests: 18 supported prompt evals,
+transcript-injection refusal, protected-clip validation, draft/plan/diff UI,
+commit/reject/cancel, one-group undo/redo, run/project budget caps, provider caching,
+and recovery after an interrupted API planner. Five real Mongo/Redis agent
+integration tests pass. Offline provider is explicitly labeled; compatible-provider
+protocol is tested against a local synthetic server, not a paid/live model. Phase 6
+creative tools remain to implement. The browser flow now also passes agent draft,
+commit, undo/redo, export and MP4 download. 60 unit/property/eval tests pass;
+overall measured line coverage is >88%, with >99% on engine and render-graph.
+
 Phase 4 core passes: deterministic render plans/FFmpeg args, golden snapshots,
 parallel video segments with content-addressed cache, continuous audio mix,
 ASS burn-in, concat/mux, three presets, cancellation and signed downloads. Actual
@@ -29,7 +39,7 @@ No remote CI execution has been claimed; no Git remote is configured.
 - [x] Phase 2: upload/indexing core acceptance (documented limitations remain)
 - [x] Phase 3: manual editing core, playback, worker benchmark and E2E
 - [x] Phase 4: export core and local acceptance tests
-- [ ] Phase 5: transcript-driven agent
+- [x] Phase 5: transcript-driven draft/commit core and offline evals
 - [ ] Phase 6: multimodal tools
 - [ ] Phase 7: hardening and measured benchmarks
 

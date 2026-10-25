@@ -20,4 +20,4 @@ export type Health = z.infer<typeof healthSchema>;
 export type ServiceStatus = z.infer<typeof serviceStatusSchema>;
 
 export * from './media';
-// TODO(phase-5): Add planner and tool schemas.
+export * from './agent';

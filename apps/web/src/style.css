@@ -16,6 +16,58 @@
   color: var(--text);
   font-synthesis: none;
 }
+.agent-panel {
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.agent-panel textarea {
+  resize: vertical;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  width: 100%;
+}
+.agent-panel p,
+.agent-panel li {
+  font-size: 11px;
+  line-height: 1.6;
+}
+.agent-panel li {
+  display: list-item;
+  padding: 4px;
+  border: 0;
+}
+.agent-panel .row {
+  margin-top: 12px;
+}
+.agent-panel details {
+  font-size: 11px;
+  margin-top: 12px;
+}
+.agent-panel details button {
+  font-size: 10px;
+  width: 100%;
+  margin-top: 8px;
+}
+.draft-added {
+  background: #285d46;
+  border-color: #7acb9b;
+}
+.draft-changed {
+  background: #69512f;
+  border-color: #d7ab64;
+}
+.draft-removed {
+  background: #733b43;
+  border: 1px dashed #ff879b;
+  opacity: 0.45;
+  pointer-events: none;
+}
 .exports {
   padding: 16px;
   margin-bottom: 18px;

@@ -2,6 +2,12 @@
 
 The app is not finished. Core Phase 1 and Phase 2 acceptance tests pass locally.
 
+Phase 5 core is implemented and verified; its historical schema/provider row below
+is superseded. `packages/agent/src/planner.ts` explicitly defers creative actions to
+phase 6. Compatible LLM protocol is covered by a synthetic local HTTP provider;
+no live hosted-model quality or costs are claimed. Complete function-call tool
+orchestration is simplified to structured intent JSON plus deterministic tools.
+
 Phase 4 core is verified (real render/cache/cancel tests). The phase 4 row below is
 superseded. Remaining render hardening includes more VFR/rotation/sample-rate edge
 fixtures, full image/speed/fade combinations, two-pass loudness calibration, and

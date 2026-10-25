@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.930.0",
+    "@cutline/agent": "workspace:*",
     "@cutline/observability": "workspace:*",
     "@cutline/queue": "workspace:*",
     "@cutline/render-graph": "workspace:*",
@@ -20,6 +21,7 @@
     "@fastify/rate-limit": "^10.3.0",
     "@fastify/websocket": "^11.3.4",
     "argon2": "^0.44.0",
+    "bullmq": "^5.81.5",
     "fastify": "^5.6.2",
     "ioredis": "^5.8.2",
     "mongodb": "^6.20.0",

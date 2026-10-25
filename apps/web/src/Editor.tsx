@@ -14,6 +14,7 @@ import { TimelineView } from './TimelineView';
 import { Preview } from './Preview';
 import { Inspector } from './Inspector';
 import { Exports } from './Exports';
+import { AgentPanel, type DraftView } from './AgentPanel';
 export function Editor({ project }: { project: Project }) {
   const [assets, setAssets] = useState<Asset[]>([]),
     [selected, setSelected] = useState<string[]>([]),
@@ -23,18 +24,27 @@ export function Editor({ project }: { project: Project }) {
     [error, setError] = useState(''),
     [help, setHelp] = useState(false),
     [versions, setVersions] = useState<Version[]>([]),
-    [transcript, setTranscript] = useState<Transcript>();
+    [transcript, setTranscript] = useState<Transcript>(),
+    [draft, setDraft] = useState<DraftView>();
   const {
       state,
-      busy,
+      busy: committing,
       error: editError,
-      change,
+      change: commitChange,
       history,
       reload,
     } = useTimeline(project.id, assets),
     tick = useRef(0);
   tick.current = playhead;
-  const timeline = state?.timeline;
+  const timeline = draft?.timeline ?? state?.timeline,
+    busy = committing || !!draft;
+  async function change(ops: Op[]) {
+    if (draft) {
+      setError('Commit or reject the draft before manual editing');
+      return;
+    }
+    return commitChange(ops);
+  }
   async function refresh() {
     setAssets(await api<Asset[]>(`/projects/${project.id}/assets`));
     setVersions(await api<Version[]>(`/projects/${project.id}/versions`));
@@ -159,7 +169,8 @@ export function Editor({ project }: { project: Project }) {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [selected, playhead, timeline, busy]);
-  if (!timeline) return <p role="status">{editError || 'Loading timeline…'}</p>;
+  if (!timeline || !state)
+    return <p role="status">{editError || 'Loading timeline…'}</p>;
   const active = timeline.clips.find((c) => c.id === selected[0]);
   return (
     <div className="editor">
@@ -281,7 +292,12 @@ export function Editor({ project }: { project: Project }) {
           </label>
         </section>
         <aside>
-          <Exports projectId={project.id} seq={state.seq} />
+          <AgentPanel
+            projectId={project.id}
+            onDraft={setDraft}
+            onCommitted={reload}
+          />
+          <Exports projectId={project.id} seq={state.seq} disabled={!!draft} />
           <Inspector
             clip={active}
             timeline={timeline}
@@ -375,6 +391,7 @@ export function Editor({ project }: { project: Project }) {
         change={change}
         busy={busy}
         zoom={zoom}
+        draftDiff={draft?.diff}
       />
     </div>
   );

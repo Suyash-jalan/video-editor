@@ -1,5 +1,20 @@
 # Decisions
 
+## D013 — Bounded intent planner and explicit draft commit
+
+The planner returns a schema-constrained action list; deterministic tools derive
+actual operations from project-scoped transcripts/analysis. This narrows the model
+surface compared with arbitrary tool loops. MockLLM recognizes documented edit
+intents only and is labeled as offline rules. Compatible endpoints have no default
+model/base URL and require explicit prices (0 allowed for free local inference).
+Media context is labeled untrusted, size-capped and never parsed as user intent.
+Budget reservations and conservative pre-call usage persist across interruption;
+provider responses cache by full request/model/prompt version. Three repair
+attempts are bounded by budgets. Drafts are never timeline writes. Commit claims
+the run state, uses normal optimistic op history with actor=agent, and is idempotent.
+Graceful shutdown leaves pending planning queued and startup repairs queued work;
+a local synthetic provider test proves restart recovery without paid credentials.
+
 ## D012 — Manual editor and preview
 
 Comlink runs the shared pure engine in a real Web Worker. Editing first applies to

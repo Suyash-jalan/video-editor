@@ -8,15 +8,16 @@ import type { Config } from './config';
 import { registerMedia } from './media';
 import { registerEvents } from './events';
 import { registerRenders } from './renders';
+import { registerAgent } from './agent';
 const params = z.object({ id: identifier });
 const actionBody = z.object({ baseSeq: tick, groupId: identifier }).strict();
 export async function registerProjects(
   app: FastifyInstance,
   config: Config,
   provided?: TimelineStore,
+  backgroundWorkers = false,
 ) {
   const store = provided ?? new TimelineStore(config.MONGO_URL);
-  if (!provided) app.addHook('onClose', () => store.close());
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof z.ZodError)
       return reply
@@ -48,6 +49,11 @@ export async function registerProjects(
   await registerMedia(app, store, owner, config);
   await registerEvents(app, store, owner, config.WEB_ORIGIN);
   await registerRenders(app, store, owner);
+  const agent = await registerAgent(app, store, owner, backgroundWorkers);
+  app.addHook('onClose', async () => {
+    await agent.close();
+    if (!provided) await store.close();
+  });
   app.post('/projects', async (request, reply) => {
     const user = await owner(request);
     const input = z

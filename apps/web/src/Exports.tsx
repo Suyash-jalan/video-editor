@@ -11,9 +11,11 @@ interface ExportRow {
 export function Exports({
   projectId,
   seq,
+  disabled = false,
 }: {
   projectId: string;
   seq: number;
+  disabled?: boolean;
 }) {
   const [renders, setRenders] = useState<ExportRow[]>([]),
     [error, setError] = useState(''),
@@ -61,7 +63,7 @@ export function Exports({
           <option value="youtube-1080p">YouTube · 1080p</option>
           <option value="shorts-1080x1920">Shorts · 1080 × 1920</option>
         </select>
-        <button disabled={starting}>
+        <button disabled={starting || disabled}>
           {starting ? 'Queuing…' : 'Export timeline'}
         </button>
       </form>

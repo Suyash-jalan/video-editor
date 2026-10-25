@@ -166,10 +166,16 @@ export class Storage {
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
     );
   }
-  signed(key: string) {
+  signed(key: string, attachment = false) {
     return getSignedUrl(
       this.client,
-      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ...(attachment
+          ? { ResponseContentDisposition: 'attachment; filename="cutline.mp4"' }
+          : {}),
+      }),
       { expiresIn: 600 },
     );
   }

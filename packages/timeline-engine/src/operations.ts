@@ -143,8 +143,13 @@ export function mutate(t: Timeline, raw: Op): Timeline {
           output.push(cut);
         }
         if (right) {
-          const id = left ? `${clip.id}:r:${start}:${end}` : clip.id;
-          if (left) unique(t.clips, id);
+          const stem = `${clip.id.slice(0, 48)}:r:${start}:${end}`;
+          let id = left ? stem : clip.id;
+          if (left) {
+            let suffix = 0;
+            while ([...t.clips, ...output].some((c) => c.id === id))
+              id = `${stem}-${++suffix}`;
+          }
           const cut = {
             ...clip,
             id,

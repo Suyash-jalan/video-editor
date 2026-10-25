@@ -3,6 +3,8 @@ test('upload, insert, split, undo, redo and named version restore through the UI
   page,
 }) => {
   const stamp = Date.now();
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.goto('/');
   await page
     .getByLabel('Email', { exact: true })
@@ -79,5 +81,41 @@ test('upload, insert, split, undo, redo and named version restore through the UI
     )
     .toBeGreaterThan(3);
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page
+    .getByLabel('Edit instruction', { exact: true })
+    .fill('Tighten the first 15 seconds');
+  await page.getByRole('button', { name: 'Propose edit', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Commit draft', exact: true }),
+  ).toBeEnabled({ timeout: 20000 });
+  await expect(page.getByTestId('draft-diff')).toBeVisible();
+  await expect(
+    page.getByText('Saved version 5', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Commit draft', exact: true }).click();
+  await expect(
+    page.getByText('Saved version 6', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(
+    page.getByText('Saved version 7', { exact: true }),
+  ).toBeVisible();
+  await expect(clips).toHaveCount(1);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(
+    page.getByText('Saved version 8', { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Export timeline', exact: true })
+    .click();
+  const downloadButton = page
+    .getByRole('button', { name: 'Download MP4', exact: true })
+    .first();
+  await expect(downloadButton).toBeVisible({ timeout: 60000 });
+  const downloading = page.waitForEvent('download');
+  await downloadButton.click();
+  const download = await downloading;
+  await download.saveAs('.local/e2e-export.mp4');
+  expect(pageErrors).toEqual([]);
   await page.screenshot({ path: '.local/manual-edit.png', fullPage: true });
 });

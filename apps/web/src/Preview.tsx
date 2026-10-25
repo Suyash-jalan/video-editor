@@ -33,15 +33,18 @@ function Layer({
   const visual = active && (track.kind === 'video' || track.kind === 'broll');
   useEffect(() => {
     const video = ref.current;
-    if (!video || !context || source.current) return;
-    source.current = context.createMediaElementSource(video);
-    gain.current = context.createGain();
-    source.current.connect(gain.current);
-    gain.current.connect(context.destination);
+    if (!video || !context) return;
+    // Strict Mode replays effects on the same media element. A media source may
+    // only be constructed once for an element; reuse it across effect replays.
+    if (!source.current) {
+      source.current = context.createMediaElementSource(video);
+      gain.current = context.createGain();
+    }
+    source.current.connect(gain.current!);
+    gain.current!.connect(context.destination);
     return () => {
       source.current?.disconnect();
       gain.current?.disconnect();
-      source.current = undefined;
     };
   }, [context]);
   useEffect(() => {
