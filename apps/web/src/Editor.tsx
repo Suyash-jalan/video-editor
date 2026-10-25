@@ -13,6 +13,7 @@ import { UploadManager } from './UploadManager';
 import { TimelineView } from './TimelineView';
 import { Preview } from './Preview';
 import { Inspector } from './Inspector';
+import { Exports } from './Exports';
 export function Editor({ project }: { project: Project }) {
   const [assets, setAssets] = useState<Asset[]>([]),
     [selected, setSelected] = useState<string[]>([]),
@@ -280,6 +281,7 @@ export function Editor({ project }: { project: Project }) {
           </label>
         </section>
         <aside>
+          <Exports projectId={project.id} seq={state.seq} />
           <Inspector
             clip={active}
             timeline={timeline}

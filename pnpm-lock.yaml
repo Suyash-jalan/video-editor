@@ -77,6 +77,9 @@ importers:
       '@cutline/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@cutline/render-graph':
+        specifier: workspace:*
+        version: link:../../packages/render-graph
       '@cutline/schema':
         specifier: workspace:*
         version: link:../../packages/schema
@@ -146,6 +149,9 @@ importers:
       '@cutline/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@cutline/render-graph':
+        specifier: workspace:*
+        version: link:../../packages/render-graph
       '@cutline/schema':
         specifier: workspace:*
         version: link:../../packages/schema
@@ -188,7 +194,14 @@ importers:
         specifier: ^5.8.2
         version: 5.11.1(supports-color@7.2.0)
 
-  packages/render-graph: {}
+  packages/render-graph:
+    dependencies:
+      '@cutline/schema':
+        specifier: workspace:*
+        version: link:../schema
+      '@cutline/timeline-engine':
+        specifier: workspace:*
+        version: link:../timeline-engine
 
   packages/schema:
     dependencies:

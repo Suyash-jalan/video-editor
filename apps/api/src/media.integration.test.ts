@@ -198,5 +198,125 @@ describe.skipIf(process.env.RUN_MEDIA_INTEGRATION !== '1')(
           if (key.endsWith('Key') && typeof value === 'string')
             keys.push(value);
     }, 90000);
+    it('exports through parallel jobs, reuses unchanged segments and cancels safely', async () => {
+      const F = 23520000,
+        trackId = 'render-video';
+      const c = (id: string, start: number, source: number) => ({
+        id,
+        assetId: uploadId,
+        trackId,
+        startTicks: start * F,
+        inTicks: source * F,
+        outTicks: (source + 90) * F,
+        speed: 1,
+        volumeDb: 0,
+        fades: { inTicks: 0, outTicks: 0 },
+        transform: { x: 0, y: 0, scale: 1, rotation: 0 },
+        effects: [],
+        meta: { origin: 'user' },
+      });
+      const initial = await app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/ops`,
+        headers: headers(),
+        payload: {
+          baseSeq: 0,
+          groupId: 'render-timeline',
+          ops: [
+            {
+              type: 'addTrack',
+              track: {
+                id: trackId,
+                kind: 'video',
+                name: 'Video',
+                order: 0,
+                muted: false,
+                locked: false,
+                gainDb: 0,
+              },
+            },
+            { type: 'insertClip', clip: c('first', 0, 0) },
+            { type: 'insertClip', clip: c('second', 90, 90) },
+          ],
+        },
+      });
+      expect(initial.statusCode, initial.body).toBe(200);
+      async function render(seq: number) {
+        const response = await app.inject({
+          method: 'POST',
+          url: `/projects/${projectId}/renders`,
+          headers: headers(),
+          payload: { seq, preset: 'draft-540p' },
+        });
+        expect(response.statusCode, response.body).toBe(202);
+        return response.json().renderId as string;
+      }
+      async function done(id: string) {
+        const deadline = Date.now() + 60000;
+        let row = await store.db.collection('renders').findOne({ id });
+        while (
+          Date.now() < deadline &&
+          !['done', 'failed', 'canceled'].includes(String(row?.status))
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          row = await store.db.collection('renders').findOne({ id });
+        }
+        expect(row?.status, JSON.stringify(row) + '\n' + logs).toBe('done');
+        for (const s of row!.segments as { key: string }[]) keys.push(s.key);
+        keys.push(String(row!.audioKey), String(row!.outputKey));
+        return row!;
+      }
+      const first = await done(await render(1));
+      expect(
+        (first.segments as { cached: boolean }[]).map((s) => s.cached),
+      ).toEqual([false, false]);
+      const download = await app.inject({
+        url: `/renders/${first.id}/download-url`,
+        headers: headers(),
+      });
+      expect(download.statusCode).toBe(200);
+      expect((await fetch(download.json().url)).ok).toBe(true);
+      const edit = await app.inject({
+        method: 'POST',
+        url: `/projects/${projectId}/ops`,
+        headers: headers(),
+        payload: {
+          baseSeq: 1,
+          groupId: 'scale-second',
+          ops: [
+            {
+              type: 'setClipProps',
+              clipId: 'second',
+              props: { transform: { x: 0, y: 0, scale: 1.1, rotation: 0 } },
+            },
+          ],
+        },
+      });
+      expect(edit.statusCode, edit.body).toBe(200);
+      const second = await done(await render(2));
+      expect(
+        (second.segments as { cached: boolean }[]).map((s) => s.cached),
+      ).toEqual([true, false]);
+      const canceled = await render(2),
+        cancel = await app.inject({
+          method: 'POST',
+          url: `/renders/${canceled}/cancel`,
+          headers: headers(),
+        });
+      expect(cancel.statusCode, cancel.body).toBe(200);
+      expect(
+        (
+          await app.inject({
+            url: `/renders/${canceled}/download-url`,
+            headers: headers(),
+          })
+        ).statusCode,
+      ).toBe(409);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      expect(
+        (await store.db.collection('renders').findOne({ id: canceled }))!
+          .status,
+      ).toBe('canceled');
+    }, 150000);
   },
 );

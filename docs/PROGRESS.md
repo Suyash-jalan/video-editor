@@ -2,6 +2,15 @@
 
 ## Current state
 
+Phase 4 core passes: deterministic render plans/FFmpeg args, golden snapshots,
+parallel video segments with content-addressed cache, continuous audio mix,
+ASS burn-in, concat/mux, three presets, cancellation and signed downloads. Actual
+FFmpeg smoke test verifies 180 contiguous frames / six seconds, A/V start alignment,
+and Unicode/hostile caption handling. Real queued integration confirms that editing
+the second clip reuses the first segment and re-renders only the changed segment;
+cancel remains canceled and cannot download. Render-graph coverage >99% lines and
+95% branches. Phase 5 agent implementation is next.
+
 Phase 3 core acceptance now passes locally: real manual-edit Playwright test
 (upload, insert, split, undo/redo, named restore, proxy playback) and the production
 Comlink worker benchmark both pass. 500/2,000 mixed ops took about 7.3/10.3 ms in
@@ -19,7 +28,7 @@ No remote CI execution has been claimed; no Git remote is configured.
 - [x] Phase 1: complete operation engine and transactional persistence
 - [x] Phase 2: upload/indexing core acceptance (documented limitations remain)
 - [x] Phase 3: manual editing core, playback, worker benchmark and E2E
-- [ ] Phase 4: renders
+- [x] Phase 4: export core and local acceptance tests
 - [ ] Phase 5: transcript-driven agent
 - [ ] Phase 6: multimodal tools
 - [ ] Phase 7: hardening and measured benchmarks

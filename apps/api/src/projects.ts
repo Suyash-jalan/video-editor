@@ -7,6 +7,7 @@ import { registerAuth } from './auth';
 import type { Config } from './config';
 import { registerMedia } from './media';
 import { registerEvents } from './events';
+import { registerRenders } from './renders';
 const params = z.object({ id: identifier });
 const actionBody = z.object({ baseSeq: tick, groupId: identifier }).strict();
 export async function registerProjects(
@@ -46,6 +47,7 @@ export async function registerProjects(
   const owner = await registerAuth(app, store, config.WEB_ORIGIN);
   await registerMedia(app, store, owner, config);
   await registerEvents(app, store, owner, config.WEB_ORIGIN);
+  await registerRenders(app, store, owner);
   app.post('/projects', async (request, reply) => {
     const user = await owner(request);
     const input = z
@@ -100,6 +102,16 @@ export async function registerProjects(
       throw new ApiError(
         409,
         'Wait for indexing to finish before deleting this project',
+      );
+    if (
+      await store.db.collection('renders').countDocuments({
+        projectId: id,
+        status: { $in: ['queued', 'running'] },
+      })
+    )
+      throw new ApiError(
+        409,
+        'Cancel active renders before deleting this project',
       );
     await store.db
       .collection('projects')

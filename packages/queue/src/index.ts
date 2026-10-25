@@ -1,4 +1,27 @@
-import { Queue } from 'bullmq';
+import { Queue, FlowProducer } from 'bullmq';
+export interface RenderJob {
+  renderId: string;
+  kind: 'segment' | 'audio' | 'finalize';
+  index?: number;
+}
+export function renderQueue() {
+  return new Queue<RenderJob>('cutline-render', {
+    prefix: process.env.QUEUE_PREFIX ?? 'cutline',
+    connection: redisConnection(),
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 1000 },
+      removeOnComplete: { count: 1000 },
+      removeOnFail: { count: 1000 },
+    },
+  });
+}
+export function renderFlow() {
+  return new FlowProducer({
+    prefix: process.env.QUEUE_PREFIX ?? 'cutline',
+    connection: redisConnection(),
+  });
+}
 import { Redis } from 'ioredis';
 import {
   eventSchema,

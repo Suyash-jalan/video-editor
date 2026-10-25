@@ -1,5 +1,16 @@
 # API (implemented foundation)
 
+## Render endpoints
+
+POST /projects/:id/renders accepts {seq,preset,range?}, snapshots the requested
+sequence into an immutable plan and returns 202 {renderId,status}. Presets are
+youtube-1080p, shorts-1080x1920 and draft-540p. GET /projects/:id/renders lists
+exports; GET /renders/:id returns actual segment/cache/progress state. POST
+/renders/:id/cancel persists cancellation; active FFmpeg processes poll and stop.
+GET /renders/:id/download-url requires done status and returns a short-lived URL.
+Video segments cache by subgraph/checksums/settings/engine version; audio mixes
+continuously and is muxed once. Owners are scoped on every lookup.
+
 ## Phase 1 endpoints
 
 POST /auth/register and /auth/login accept JSON email/password (12–256 chars).

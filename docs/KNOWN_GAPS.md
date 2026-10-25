@@ -2,6 +2,13 @@
 
 The app is not finished. Core Phase 1 and Phase 2 acceptance tests pass locally.
 
+Phase 4 core is verified (real render/cache/cancel tests). The phase 4 row below is
+superseded. Remaining render hardening includes more VFR/rotation/sample-rate edge
+fixtures, full image/speed/fade combinations, two-pass loudness calibration, and
+testing the packaged worker image. Unicode font fallbacks are included in that
+image; the current host FFmpeg smoke test uses installed fonts. Browser preview
+and final output are approximate rather than frame-identical.
+
 Phase 3 core also passes its browser test and worker benchmark. Remaining editor
 polish: waveform/thumbnail visualization, track gain/marker creation controls,
 full edge/word snapping UI, scene browsing and exact preview/export parity. J steps

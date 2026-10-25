@@ -16,6 +16,35 @@
   color: var(--text);
   font-synthesis: none;
 }
+.exports {
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.exports form {
+  gap: 10px;
+}
+.exports select {
+  padding: 9px;
+  border-radius: 7px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.export-item {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+  margin-top: 12px;
+  font-size: 11px;
+}
+.export-item button {
+  font-size: 11px;
+  padding: 9px;
+}
+.export-item small {
+  color: var(--muted);
+}
 .project-heading {
   display: none;
 }

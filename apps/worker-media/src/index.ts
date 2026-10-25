@@ -15,6 +15,7 @@ import {
 import { createLogger } from '@cutline/observability';
 import { executeStage } from './stages';
 import { maintain } from './maintenance';
+import { startRenderWorker } from './render';
 const log = createLogger('worker-media', process.env.LOG_LEVEL ?? 'info');
 const mongo = new MongoClient(
   process.env.MONGO_URL ??
@@ -26,6 +27,7 @@ const db = mongo.db(),
   connection = redisConnection(),
   events = redisConnection(),
   queue = ingestQueue();
+const renders = startRenderWorker(db, storage, events, log);
 const get = async (id: string) => {
   const asset = await db
     .collection<Asset>('assets')
@@ -183,12 +185,12 @@ worker.on('completed', (job) =>
   log.info({ jobId: job.id }, 'Indexing job completed'),
 );
 // TODO(phase-7): Distribute ten-minute ASR windows as independent BullMQ children for long-footage scaling; Python currently uses two local threads.
-// TODO(phase-4): Register render workers.
 for (const signal of ['SIGTERM', 'SIGINT'] as const)
   process.once(signal, () => {
     void (async () => {
       clearInterval(maintenance);
       await worker.close();
+      await renders.close();
       await queue.close();
       (await queue.client).disconnect();
       connection.disconnect();
