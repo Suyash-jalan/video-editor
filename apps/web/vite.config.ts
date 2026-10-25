@@ -5,6 +5,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
+        ws: true,
         target: `http://127.0.0.1:${process.env.PORT ?? '4000'}`,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

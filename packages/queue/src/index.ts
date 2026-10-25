@@ -1,0 +1,49 @@
+import { Queue } from 'bullmq';
+import { Redis } from 'ioredis';
+import {
+  eventSchema,
+  type ProjectEvent,
+  type IngestStage,
+} from '@cutline/schema';
+export interface IngestJob {
+  assetId: string;
+  projectId: string;
+  stage?: IngestStage;
+}
+export const dependencies: Record<IngestStage, IngestStage[]> = {
+  probe: [],
+  proxy: ['probe'],
+  audio: ['probe'],
+  waveform: ['probe'],
+  transcript: ['audio'],
+  diarization: ['transcript'],
+  scenes: ['probe'],
+  vision: ['scenes'],
+  silences: ['transcript'],
+  embeddings: ['transcript', 'vision'],
+  summaries: ['embeddings', 'silences', 'diarization'],
+};
+export const EVENT_CHANNEL = 'cutline:events';
+export function redisConnection() {
+  return new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', {
+    maxRetriesPerRequest: null,
+  });
+}
+export function ingestQueue() {
+  return new Queue<IngestJob>('cutline-ingest', {
+    prefix: process.env.QUEUE_PREFIX ?? 'cutline',
+    connection: redisConnection(),
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 1000 },
+      removeOnComplete: { count: 1000 },
+      removeOnFail: { count: 1000 },
+    },
+  });
+}
+export async function publish(connection: Redis, event: ProjectEvent) {
+  await connection.publish(
+    EVENT_CHANNEL,
+    JSON.stringify(eventSchema.parse(event)),
+  );
+}

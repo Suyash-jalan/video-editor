@@ -15,7 +15,7 @@ const args = [
   '-f',
   'lavfi',
   '-i',
-  'color=c=0x336688:s=640x360:r=30:d=3',
+  'color=c=0xeeeeee:s=640x360:r=30:d=3',
   '-f',
   'lavfi',
   '-i',

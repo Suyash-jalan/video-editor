@@ -1,5 +1,23 @@
 # Decisions
 
+## D011 — Indexing providers and durable stage graph
+
+Each ingest stage is a BullMQ job with a stable asset/stage id. Mongo stage state
+and derived object keys make retries idempotent; a stage schedules dependency-ready
+children, and replay of a completed stage repairs interrupted scheduling. Proxy,
+audio, waveform and scenes can run independently after probe. ASR uses Python
+faster-whisper in an isolated subprocess, ten-minute audio windows with half-second
+overlap and midpoint stitching, two CPU threads. Distributing each window across
+machines remains scaling work. Defaults are explicit mocks (ASR invents no words,
+vision says no inference). Local-hash vectors are not claimed as semantic model
+embeddings. Summaries are bounded hierarchical extractive text, not LLM summaries.
+
+MinIO does not implement bucket CORS configuration or the requested S3 incomplete
+multipart lifecycle action in this build. Compose sets browser CORS; durable worker
+maintenance aborts expired uploads and deletes tombstoned project objects/vectors.
+Upload names never become paths or shell fragments; generated IDs form keys.
+SHA-256 part headers are included in presigned signatures and verified by storage.
+
 ## D010 — Timeline representation, inverses and sequencing
 
 Timeline has explicit clips and settings arrays/objects in addition to tracks,

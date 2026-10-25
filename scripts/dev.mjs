@@ -3,6 +3,13 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadEnvFile } from 'node:process';
 if (existsSync('.env')) loadEnvFile('.env');
+const venvPython = resolve(
+  process.platform === 'win32'
+    ? '.venv/Scripts/python.exe'
+    : '.venv/bin/python',
+);
+if (!process.env.PYTHON_PATH && existsSync(venvPython))
+  process.env.PYTHON_PATH = venvPython;
 const pnpmCli = process.env.npm_execpath;
 if (!pnpmCli) throw new Error('Run this command with pnpm dev.');
 const commands = [

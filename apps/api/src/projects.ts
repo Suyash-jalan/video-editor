@@ -5,6 +5,8 @@ import { TimelineError } from '@cutline/timeline-engine';
 import { ApiError, TimelineStore } from './persistence';
 import { registerAuth } from './auth';
 import type { Config } from './config';
+import { registerMedia } from './media';
+import { registerEvents } from './events';
 const params = z.object({ id: identifier });
 const actionBody = z.object({ baseSeq: tick, groupId: identifier }).strict();
 export async function registerProjects(
@@ -14,7 +16,6 @@ export async function registerProjects(
 ) {
   const store = provided ?? new TimelineStore(config.MONGO_URL);
   if (!provided) app.addHook('onClose', () => store.close());
-  const owner = await registerAuth(app, store, config.WEB_ORIGIN);
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof z.ZodError)
       return reply
@@ -42,6 +43,9 @@ export async function registerProjects(
           : 'Internal server error',
     });
   });
+  const owner = await registerAuth(app, store, config.WEB_ORIGIN);
+  await registerMedia(app, store, owner, config);
+  await registerEvents(app, store, owner, config.WEB_ORIGIN);
   app.post('/projects', async (request, reply) => {
     const user = await owner(request);
     const input = z
@@ -83,11 +87,20 @@ export async function registerProjects(
       );
     return { id, ...input };
   });
-  // TODO(phase-2): Replace tombstone-only deletion with durable media/vector cleanup.
+  // Worker maintenance resumes cleanup from the durable tombstone after restarts.
   app.delete('/projects/:id', async (request, reply) => {
     const user = await owner(request),
       { id } = params.parse(request.params);
     await store.project(user, id);
+    if (
+      await store.db
+        .collection('assets')
+        .countDocuments({ projectId: id, status: 'ingesting' })
+    )
+      throw new ApiError(
+        409,
+        'Wait for indexing to finish before deleting this project',
+      );
     await store.db
       .collection('projects')
       .updateOne({ id, ownerId: user }, { $set: { deleted: true } });

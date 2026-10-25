@@ -19,5 +19,5 @@ export const healthSchema = z.object({
 export type Health = z.infer<typeof healthSchema>;
 export type ServiceStatus = z.infer<typeof serviceStatusSchema>;
 
-// TODO(phase-2): Add upload, ingest and WebSocket event schemas.
+export * from './media';
 // TODO(phase-5): Add planner and tool schemas.

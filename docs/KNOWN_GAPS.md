@@ -1,32 +1,20 @@
 # Known gaps
 
-Phase 1 is implemented and verified locally. This file tracks remaining source TODOs.
+The app is not finished. Core Phase 1 and Phase 2 acceptance tests pass locally.
 
-Resolved: phase 1 contracts/engine, sessions/CSRF, project persistence, optimistic
-concurrency, snapshots, undo/redo and named versions. The historical phase 1 row
-below is superseded. `apps/api/src/projects.ts` has a phase 2 TODO for durable
-media/vector cleanup; deletion currently tombstones the project.
+| Phase | Remaining work / explicit limitations                                                                                                                                                                                                                                                                         |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2     | packages/storage/src/index.ts: MinIO rejects S3 AbortIncompleteMultipartUpload lifecycle actions. Worker maintenance aborts expired uploads from durable DB records; deploy a backend-specific bucket lifecycle policy for other S3 backends.                                                                 |
+| 2     | scripts/make-fixtures.mjs: only color/sine fixture is cross-platform. scripts/make-speech.ps1 generates actual speech on Windows; cross-platform speech/edge-case fixtures and transcript sidecars remain.                                                                                                    |
+| 3     | Full manual timeline UI, pooled multi-track preview, worker state, shortcuts, inspector, named versions UI, benchmark #1 and scripted manual-edit E2E.                                                                                                                                                        |
+| 4     | apps/worker-media/src/index.ts: render workers; render-graph compiler, segment cache, continuous audio mix, export presets/cancel/download.                                                                                                                                                                   |
+| 5     | packages/schema/src/index.ts: planner/tool schemas; agent providers, deterministic tools, draft/commit/reject UI, evals and budgets.                                                                                                                                                                          |
+| 6     | Actual vision descriptions, speaker separation beyond single-speaker fallback, sentence-transformer embeddings, creative tools, reframing, B-roll, music, Shorts, and reference analysis. Current mock vision explicitly says no inference occurred; local-hash vectors and extractive summaries are labeled. |
+| 7     | packages/observability/src/index.ts: OTel propagation, job metrics/dashboard; benchmark datasets/results, load/security hardening, dependency review and final docs.                                                                                                                                          |
+| 7     | apps/worker-media/src/index.ts: ASR chunks run in two local Python threads, not independently distributed BullMQ chunk jobs. Other ingest stages are independent durable DAG jobs.                                                                                                                            |
+| 7     | apps/worker-ml/main.py: independent distributed Python consumer/service. Current actual ASR runs as an isolated Python subprocess inside a durable Node stage job; the long-lived Python process reports its status honestly.                                                                                 |
 
-Docker, MinIO source builds and all doctor dependency checks now pass. Global pnpm
-11.25.0 is installed and verified. Mongo uses host port 27018 to avoid an existing
-service. FFmpeg fixture output and live web/API startup are verified.
-Remote CI and browser QA remain unverified.
-
-| Phase | Gap / source                                                                                                                                                                                              |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0     | Live Docker infrastructure, fixture generation, full dev startup and doctor must be verified on this host; Docker engine was stopped and FFmpeg/ffprobe unavailable at inspection. Remote CI has not run. |
-| 1     | `packages/schema/src/index.ts`: complete timeline/op/persistence/version contracts. Timeline engine, op log, auth, snapshots, versions, concurrency and undo/redo remain unimplemented.                   |
-| 2     | `packages/schema/src/index.ts`: upload/ingest/WS contracts. Storage, queue and provider implementations, resumable uploads and complete ingest DAG remain unimplemented.                                  |
-| 2     | `apps/worker-media/src/index.ts`: ingest processors, retries, cancellation.                                                                                                                               |
-| 2     | `apps/worker-ml/main.py`, `requirements.txt`: durable job consumer, pinned ML dependencies and local ASR.                                                                                                 |
-| 2     | `scripts/make-fixtures.mjs`: speech, repeated-take sidecars and edge-case fixtures. Current generator produces color/sine only.                                                                           |
-| 3     | Full editor, playback, Web Worker reducer, manual editing, shortcuts, token integration and UI benchmark.                                                                                                 |
-| 4     | `apps/worker-media/src/index.ts`: render processors/cache; render-graph compiler, audio mix and export pipeline.                                                                                          |
-| 5     | `packages/schema/src/index.ts`: agent/tool contracts; providers, planners, validators, draft flow and evals.                                                                                              |
-| 6     | Creative tools, vision, reframing, B-roll, music ducking, Shorts and reference analysis.                                                                                                                  |
-| 7     | `packages/observability/src/index.ts`: OTel propagation, job metrics and dashboards; measured benchmarks, load tests and hardening.                                                                       |
-
-Scheduled upload expiry, bucket lifecycle policies and deletion retention will be
-implemented with uploads in phase 2. Cookie sessions/CSRF and owner-scoped endpoints
-are phase 1 work; there are currently no user data endpoints. Op-log compaction is
-explicitly out of scope. No performance or production-readiness claim is made.
+No performance claims or production readiness are asserted. Remote CI has not run.
+Original media is private; project deletion is a durable tombstone processed by
+maintenance. Projects cannot be deleted while indexing. Automatic op-log compaction
+is out of scope. State inverses use more storage than granular inverse operations.
