@@ -1,5 +1,14 @@
 # Decisions
 
+## D008 — Build MinIO locally from upstream source
+
+Docker Hub denied access to the original MinIO image during live startup. Build
+server and bootstrap client from pinned upstream release tags using the checked-in
+multi-stage Dockerfile. Do not depend on an unverified third-party image mirror.
+The first Compose startup now downloads Go build dependencies and compiles MinIO;
+subsequent runs reuse Docker's build cache. These historical releases are for local
+development, not a production storage deployment or security-maintenance guarantee.
+
 ## D001 — Local monorepo and explicit phase gates
 
 Use pnpm workspaces, TypeScript, Fastify and React/Vite with Python ML processes.

@@ -2,9 +2,10 @@
 
 No phase beyond foundations is implemented. This file tracks every source TODO.
 
-Current phase 0 blocker: Docker Desktop startup fails in its inference-manager
-socket initialization (see PROGRESS.md). FFmpeg is now installed and fixture output
-is verified. Live web/API startup is verified, but dependency readiness still fails.
+Docker Desktop startup was resolved by the user. MinIO Docker Hub pulls then failed;
+Compose now builds pinned upstream source, with live build/start verification in
+progress (see PROGRESS.md). Global pnpm 11.25.0 is installed and verified. FFmpeg
+fixture output and live web/API startup are verified; dependency readiness is pending.
 Remote CI and browser QA remain unverified.
 
 | Phase | Gap / source                                                                                                                                                                                              |

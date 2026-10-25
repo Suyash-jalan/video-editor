@@ -2,6 +2,13 @@
 
 ## Current state
 
+Docker engine startup was subsequently resolved by the user. Live Compose startup
+then revealed that the MinIO Docker Hub image cannot be pulled. Compose now builds
+MinIO and mc from pinned upstream source. Build/start verification is in progress.
+pnpm was available in the agent runtime but absent from the user's shell; global
+installation of version 11.25.0 is complete and verified. These updates supersede the
+earlier Docker-engine blocker below.
+
 Phase 0 is in progress. Do not begin phase 1 until the foundation acceptance gate
 passes. Repository was initially empty. See KNOWN_GAPS.md for implementation limits.
 

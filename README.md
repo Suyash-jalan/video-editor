@@ -22,6 +22,12 @@ http://127.0.0.1:4000. Optional `.env` overrides are documented in `.env.example
 Local defaults need no paid keys. Worker processes currently connect/start but do
 not process media or ML jobs. Stop development with Ctrl+C.
 
+MinIO and its bootstrap client build from pinned upstream source because their
+previous Docker Hub images are unavailable. The first `docker compose up -d` may
+take several minutes for compilation; later starts reuse the local images.
+If PowerShell cannot find pnpm, run `npm.cmd install --global pnpm@11.25.0`, then
+open a new terminal. Using `pnpm.cmd` also avoids PowerShell script-policy issues.
+
 ```mermaid
 flowchart LR
   React --> Fastify
