@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Project } from '@cutline/schema';
 import { api, setCsrf } from './api';
-import { Library } from './Library';
+import { Editor } from './Editor';
 interface User {
   id: string;
   email: string;
@@ -134,7 +134,7 @@ export function App() {
             <p className="eyebrow">Workspace</p>
             <h1>{project.name}</h1>
           </div>
-          <Library key={project.id} projectId={project.id} />
+          <Editor key={project.id} project={project} />
         </>
       ) : (
         <>

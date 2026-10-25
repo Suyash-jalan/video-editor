@@ -2,6 +2,12 @@
 
 ## Current state
 
+Phase 3 core acceptance now passes locally: real manual-edit Playwright test
+(upload, insert, split, undo/redo, named restore, proxy playback) and the production
+Comlink worker benchmark both pass. 500/2,000 mixed ops took about 7.3/10.3 ms in
+the measured run, with no observed main-thread long tasks during those intervals.
+See BENCHMARKS.md for dataset/hardware/scope. Phase 4 rendering is next.
+
 Phase 0 and Phase 1 pass local acceptance checks. Phase 2's core acceptance checks
 now pass: resumable/checksummed uploads, actual FFmpeg indexing, visible media and
 transcript panels, private proxy playback, and working local faster-whisper.
@@ -12,7 +18,7 @@ No remote CI execution has been claimed; no Git remote is configured.
 - [x] Phase 0: local foundations and diagnostics
 - [x] Phase 1: complete operation engine and transactional persistence
 - [x] Phase 2: upload/indexing core acceptance (documented limitations remain)
-- [ ] Phase 3: manual editor, playback, worker and UI benchmark
+- [x] Phase 3: manual editing core, playback, worker benchmark and E2E
 - [ ] Phase 4: renders
 - [ ] Phase 5: transcript-driven agent
 - [ ] Phase 6: multimodal tools

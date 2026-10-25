@@ -1,5 +1,17 @@
 # Decisions
 
+## D012 — Manual editor and preview
+
+Comlink runs the shared pure engine in a real Web Worker. Editing first applies to
+a client draft, then commits to the transactional endpoint. A 409 reloads state;
+we do not guess a rebase. Current/next media slots preload proxies, a master rAF
+clock drives seeking with drift correction, WebAudio gain nodes mix track audio,
+and a canvas draws captions. Browser preview is approximate: crop/effects/fade
+parity and reverse audio are not claimed. The final renderer is authoritative.
+Visible clip DOM is limited by the horizontal viewport. Exact locked/protected
+validation remains on the shared engine/server. Keyboard and history edits use
+the same public operation endpoint. Benchmark results are measured, not targets.
+
 ## D011 — Indexing providers and durable stage graph
 
 Each ingest stage is a BullMQ job with a stable asset/stage id. Mongo stage state

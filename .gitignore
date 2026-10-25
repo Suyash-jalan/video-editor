@@ -9,3 +9,5 @@ __pycache__/
 fixtures/generated/
 .local/
 *.log
+test-results/
+playwright-report/

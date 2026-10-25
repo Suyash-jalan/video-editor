@@ -1,6 +1,14 @@
 # Benchmarks
 
-No benchmark results yet. No headline target has been measured or claimed.
-Phase 3 will add the worker/UI 500/2000-operation benchmark. Phase 7 will add
-three-hour ingest, 1/2/4/8-worker scaling, and latency percentile benchmarks.
-Each result must include date, hardware, dataset, command, raw output and limits.
+## Timeline Web Worker — 2026-10-25T12:20:16.672Z
+
+Command: pnpm bench:timeline (pnpm dev running)
+
+Hardware: 12th Gen Intel(R) Core(TM) i5-12500H, 16 logical CPUs, 15.7 GB RAM, win32/x64.
+
+| Mixed ops | Worker round-trip ms | Max main long-task ms | Estimated dropped frames | Observed frames |
+| --------- | -------------------- | --------------------- | ------------------------ | --------------- |
+| 500       | 7.30                 | 0                     | 0                        | 2               |
+| 2000      | 10.30                | 0                     | 0                        | 2               |
+
+Dataset: one 60-second synthetic timeline clip, mixed clip gain/track mute/marker ops; real production Comlink worker. Headless Chromium. Long-task sampling covers the operation interval, not full editor rendering or every interaction. Raw results: .local/bench/timeline.json. No three-hour ingest or multi-worker render claims yet.

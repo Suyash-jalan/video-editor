@@ -2,6 +2,12 @@
 
 The app is not finished. Core Phase 1 and Phase 2 acceptance tests pass locally.
 
+Phase 3 core also passes its browser test and worker benchmark. Remaining editor
+polish: waveform/thumbnail visualization, track gain/marker creation controls,
+full edge/word snapping UI, scene browsing and exact preview/export parity. J steps
+back rather than playing reverse audio. Effects/crop/fades need final-render
+verification. The benchmark does not stress every DOM editing interaction.
+
 | Phase | Remaining work / explicit limitations                                                                                                                                                                                                                                                                         |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2     | packages/storage/src/index.ts: MinIO rejects S3 AbortIncompleteMultipartUpload lifecycle actions. Worker maintenance aborts expired uploads from durable DB records; deploy a backend-specific bucket lifecycle policy for other S3 backends.                                                                 |
