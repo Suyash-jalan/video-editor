@@ -2,6 +2,14 @@
 
 ## Current state
 
+Phase 1 implemented and verified locally: complete typed operation set, portable
+timeline engine, exact state inverses, frame snapping, locked/protected clip rules,
+asset validation, diffs, Argon2 accounts, cookie sessions/CSRF, owner-scoped project
+REST, transactional append-only history, stale-head conflicts, undo/redo, snapshots
+after 200 ops, and named versions/restores. Run `pnpm test:integration` against the
+Compose replica set. 23 unit/property tests and 6 real Mongo HTTP integration tests
+pass. Engine coverage exceeds 99% lines and 95% branches. Phase 2 is next.
+
 Latest verification: Docker services are running; `pnpm run doctor` passed every
 check (Node, Docker, FFmpeg, ffprobe, Python, Mongo, Redis, storage, Qdrant).
 MinIO source builds succeeded and bootstrap created a private bucket. Mongo uses
@@ -49,8 +57,8 @@ project's diagnostics. Fresh terminals should see the installed FFmpeg aliases;
 otherwise set FFMPEG_PATH and FFPROBE_PATH to the installed executables. The initial
 doctor run inherited the old PATH and therefore reported those tools missing.
 
-- [ ] Phase 0: foundations — source implemented; verification in progress
-- [ ] Phase 1: timeline engine and persistence
+- [x] Phase 0: foundations — local checks pass; remote CI not run
+- [x] Phase 1: timeline engine and persistence — local acceptance checks pass
 - [ ] Phase 2: upload and ingest
 - [ ] Phase 3: manual editor
 - [ ] Phase 4: renders

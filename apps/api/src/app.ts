@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyBaseLogger } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -6,16 +6,19 @@ import { createLogger, createMetrics } from '@cutline/observability';
 import { healthSchema, type ServiceStatus } from '@cutline/schema';
 import { configSchema, type Config } from './config';
 import { checkDependencies } from './readiness';
+import { registerProjects } from './projects';
+import type { TimelineStore } from './persistence';
 
 export async function buildApp(
   options: {
     config?: Config;
     readiness?: () => Promise<Record<string, ServiceStatus>>;
+    store?: TimelineStore;
   } = {},
 ) {
   const config = options.config ?? configSchema.parse(process.env);
   const app = Fastify({
-    loggerInstance: createLogger('api', config.LOG_LEVEL),
+    loggerInstance: createLogger('api', config.LOG_LEVEL) as FastifyBaseLogger,
     bodyLimit: 1_048_576,
     requestTimeout: 15_000,
   });
@@ -52,5 +55,6 @@ export async function buildApp(
       .send(await metrics.registry.metrics()),
   );
   app.addHook('onClose', async () => metrics.registry.clear());
+  await registerProjects(app, config, options.store);
   return app;
 }

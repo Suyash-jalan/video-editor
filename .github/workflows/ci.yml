@@ -16,6 +16,7 @@ jobs:
       - run: pnpm test:coverage && pnpm build
       - run: docker compose up -d
       - run: pnpm run doctor
+      - run: pnpm test:integration
       - run: pnpm fixtures
       - run: pnpm audit --prod --audit-level high
       - if: always()

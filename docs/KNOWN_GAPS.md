@@ -1,6 +1,11 @@
 # Known gaps
 
-No phase beyond foundations is implemented. This file tracks every source TODO.
+Phase 1 is implemented and verified locally. This file tracks remaining source TODOs.
+
+Resolved: phase 1 contracts/engine, sessions/CSRF, project persistence, optimistic
+concurrency, snapshots, undo/redo and named versions. The historical phase 1 row
+below is superseded. `apps/api/src/projects.ts` has a phase 2 TODO for durable
+media/vector cleanup; deletion currently tombstones the project.
 
 Docker, MinIO source builds and all doctor dependency checks now pass. Global pnpm
 11.25.0 is installed and verified. Mongo uses host port 27018 to avoid an existing

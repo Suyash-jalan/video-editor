@@ -1,5 +1,26 @@
 # Decisions
 
+## D010 — Timeline representation, inverses and sequencing
+
+Timeline has explicit clips and settings arrays/objects in addition to tracks,
+captions and markers. FPS is rational. Commit snaps source and timeline edges to
+project frames; invalid results reject atomically. One op group advances seq once.
+Pure engine calls leave version unchanged; persistence sets the committed sequence.
+Internal restoreState is a group inverse containing exact prior state, rejected on
+the public operation endpoint. This preserves ordering and optional fields through
+complex ripple edits. Alternative: many granular internal inverse variants; state
+inverses are simpler to prove but consume more history space. Group size and input
+limits bound requests; future optimization can replace inverses without changing
+the public operation contract. Group replay is snapshot plus log tail.
+
+Global ripple cuts all tracks and moves global captions/markers. Track-scoped ripple
+moves only that track; captions/markers stay fixed. Words intersecting a global cut
+are removed, never fabricated. Locked tracks/protected clips reject affected edits.
+Undo uses trusted inverse state and may restore locked state. Independent track
+property edits commute; edits to the same clip generally do not. Clients reload on
+409 rather than attempting an unproven automatic rebase. Named restore appends a
+normal history group and is itself undoable.
+
 ## D009 — Avoid the host Mongo port conflict
 
 Publish this project's Mongo on loopback port 27018 (container port remains 27017).
