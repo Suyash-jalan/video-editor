@@ -4,6 +4,7 @@ import { loadEnvFile } from 'node:process';
 import { resolve } from 'node:path';
 import { configSchema } from '../apps/api/src/config';
 import { checkDependencies } from '../apps/api/src/readiness';
+import { allowedWebOrigins } from '../apps/api/src/origin';
 if (existsSync('.env')) loadEnvFile('.env');
 const venvPython = resolve(
   process.platform === 'win32'
@@ -81,6 +82,34 @@ for (const [name, status] of Object.entries(services))
     status.ok,
     `${status.detail ?? 'unreachable'}; run docker compose up -d and inspect docker compose logs`,
   );
+for (const origin of allowedWebOrigins(config.WEB_ORIGIN)) {
+  let allowed = false;
+  try {
+    const response = await fetch(
+      `${config.S3_ENDPOINT}/${config.S3_BUCKET}/cors-probe`,
+      {
+        method: 'OPTIONS',
+        headers: {
+          Origin: origin,
+          'Access-Control-Request-Method': 'PUT',
+          'Access-Control-Request-Headers':
+            'content-type,x-amz-checksum-sha256',
+        },
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+    allowed =
+      response.ok &&
+      response.headers.get('access-control-allow-origin') === origin;
+  } catch {
+    /* Connectivity failure is reported with the same actionable CORS check. */
+  }
+  result(
+    `Storage upload CORS ${origin}`,
+    allowed,
+    'Apply the storage origin configuration with docker compose up -d --no-deps minio; then retry the upload',
+  );
+}
 console.log(
   `${failures === 0 ? 'Ready.' : `${failures} check(s) failed. Fix these before starting the app.`}`,
 );
