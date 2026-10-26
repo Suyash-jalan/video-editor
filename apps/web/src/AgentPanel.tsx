@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AgentPlan, Timeline } from '@cutline/schema';
+import type { AgentPlan, Timeline, Asset } from '@cutline/schema';
 import type { diff } from '@cutline/timeline-engine';
 import { api } from './api';
 export interface DraftView {
@@ -17,14 +17,32 @@ interface Run {
   warnings?: string[];
   error?: string;
   ops?: unknown[];
+  baseSeq: number;
+  options?: { referenceAssetId?: string; excludedActions?: string[] };
+  shorts?: {
+    id: string;
+    name: string;
+    reason: string;
+    status: string;
+    projectId?: string;
+  }[];
+  highlights?: {
+    title: string;
+    reason: string;
+    startTicks: number;
+    endTicks: number;
+  }[];
+  reference?: Record<string, unknown>;
   events: { type: string; detail: string }[];
 }
 export function AgentPanel({
   projectId,
+  assets,
   onDraft,
   onCommitted,
 }: {
   projectId: string;
+  assets: Asset[];
   onDraft: (draft: DraftView | undefined) => void;
   onCommitted: () => Promise<void>;
 }) {
@@ -73,7 +91,17 @@ export function AgentPanel({
       const result = await api<{ runId: string }>(
         `/projects/${projectId}/agent/runs`,
         'POST',
-        { prompt },
+        {
+          prompt,
+          options: {
+            ...(new FormData(form).get('reference')
+              ? { referenceAssetId: new FormData(form).get('reference') }
+              : {}),
+            ...(new FormData(form).has('excludeBroll')
+              ? { excludedActions: ['broll'] }
+              : {}),
+          },
+        },
       );
       setRun(await api<Run>(`/agent/runs/${result.runId}`));
       await refresh();
@@ -92,6 +120,47 @@ export function AgentPanel({
       setRun(await api<Run>(`/agent/runs/${run.id}`));
       onDraft(undefined);
       if (type === 'commit') await onCommitted();
+      await refresh();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setWorking(false);
+    }
+  }
+  async function shortAction(id: string, type: 'commit' | 'reject') {
+    if (!run) return;
+    setWorking(true);
+    setError('');
+    try {
+      await api(`/agent/runs/${run.id}/shorts/${id}/${type}`, 'POST');
+      setRun(await api<Run>(`/agent/runs/${run.id}`));
+      await refresh();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setWorking(false);
+    }
+  }
+  async function excludeBroll() {
+    if (!run) return;
+    setWorking(true);
+    setError('');
+    try {
+      await api(`/agent/runs/${run.id}/reject`, 'POST');
+      const next = await api<{ runId: string }>(
+        `/projects/${projectId}/agent/runs`,
+        'POST',
+        {
+          prompt: run.prompt,
+          options: {
+            ...run.options,
+            excludedActions: [
+              ...new Set([...(run.options?.excludedActions ?? []), 'broll']),
+            ],
+          },
+        },
+      );
+      setRun(await api<Run>(`/agent/runs/${next.runId}`));
       await refresh();
     } catch (e) {
       setError(String(e));
@@ -118,6 +187,23 @@ export function AgentPanel({
           placeholder="Tighten the first 15 seconds and remove repeated takes"
         />
         <button disabled={working}>Propose edit</button>
+        <label>
+          Reference footage
+          <select name="reference">
+            <option value="">None</option>
+            {assets
+              .filter((a) => a.kind === 'video')
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {String(a.meta.name ?? a.id)}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" name="excludeBroll" /> Exclude B-roll from this
+          proposal
+        </label>
       </form>
       <p className="muted">
         Default: offline rule planner. A live model requires provider
@@ -156,6 +242,31 @@ export function AgentPanel({
                 Show draft timeline
               </label>
               <div className="row">
+                {run.plan?.steps.some((step) => step.intent === 'broll') && (
+                  <button
+                    className="secondary"
+                    disabled={working}
+                    onClick={() => void excludeBroll()}
+                  >
+                    Reject B-roll change
+                  </button>
+                )}
+                <button
+                  className="secondary"
+                  disabled={working}
+                  onClick={() => {
+                    setWorking(true);
+                    void api(`/projects/${projectId}/renders`, 'POST', {
+                      seq: run.baseSeq,
+                      preset: 'draft-540p',
+                      draftRunId: run.id,
+                    })
+                      .catch((e) => setError(String(e)))
+                      .finally(() => setWorking(false));
+                  }}
+                >
+                  Render draft preview
+                </button>
                 <button
                   disabled={working || !run.ops?.length}
                   onClick={() => void action('commit')}
@@ -188,6 +299,49 @@ export function AgentPanel({
               {warning}
             </p>
           ))}
+          {run.shorts?.map((short) => (
+            <section className="panel" key={short.id}>
+              <h4>{short.name}</h4>
+              <p>{short.reason}</p>
+              <p>
+                {short.status === 'committed'
+                  ? 'Saved as a separate project. Use Projects to open, edit, undo, and export it.'
+                  : short.status}
+              </p>
+              {short.status === 'draft' &&
+                ['draft_ready', 'committed'].includes(run.status) && (
+                  <div className="row">
+                    <button
+                      disabled={working}
+                      onClick={() => void shortAction(short.id, 'commit')}
+                    >
+                      Save Short project
+                    </button>
+                    <button
+                      className="secondary"
+                      disabled={working}
+                      onClick={() => void shortAction(short.id, 'reject')}
+                    >
+                      Reject Short
+                    </button>
+                  </div>
+                )}
+            </section>
+          ))}
+          {run.highlights?.map((highlight, i) => (
+            <p key={i}>
+              {highlight.title} ·{' '}
+              {(highlight.startTicks / 705600000).toFixed(1)}–
+              {(highlight.endTicks / 705600000).toFixed(1)} s ·{' '}
+              {highlight.reason}
+            </p>
+          ))}
+          {run.reference && (
+            <details>
+              <summary>Measured reference profile</summary>
+              <pre>{JSON.stringify(run.reference, null, 2)}</pre>
+            </details>
+          )}
           {run.error && <p className="error">{run.error}</p>}
           <details>
             <summary>Events</summary>

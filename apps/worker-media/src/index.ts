@@ -10,12 +10,19 @@ import {
   redisConnection,
   ingestQueue,
   dependencies,
+  traced,
   type IngestJob,
 } from '@cutline/queue';
-import { createLogger } from '@cutline/observability';
+import {
+  createLogger,
+  configureTracing,
+  inJobTrace,
+  shutdownTracing,
+} from '@cutline/observability';
 import { executeStage } from './stages';
 import { maintain } from './maintenance';
 import { startRenderWorker } from './render';
+await configureTracing('cutline-worker-media');
 const log = createLogger('worker-media', process.env.LOG_LEVEL ?? 'info');
 const mongo = new MongoClient(
   process.env.MONGO_URL ??
@@ -61,7 +68,7 @@ async function schedule(asset: Asset) {
     if (dependencies[stage].every((dep) => states[dep]?.status === 'done'))
       await queue.add(
         stage,
-        { assetId: asset.id, projectId: asset.projectId, stage },
+        traced({ assetId: asset.id, projectId: asset.projectId, stage }),
         { jobId: `ingest-${asset.id}-${stage}` },
       );
   }
@@ -84,90 +91,110 @@ const maintenance = setInterval(() => {
 maintenance.unref();
 const worker = new Worker<IngestJob>(
   'cutline-ingest',
-  async (job) => {
-    const asset = await get(job.data.assetId);
-    if (
-      !(await db
-        .collection('projects')
-        .findOne({ id: asset.projectId, deleted: { $ne: true } }))
-    )
-      throw new Error('Project deleted');
-    const stage = job.data.stage;
-    if (!stage) return schedule(asset);
-    const states = (asset.meta.stages ?? {}) as Record<
-      string,
-      { status: string }
-    >;
-    if (states[stage]?.status === 'done') return schedule(asset);
-    const directory = await mkdtemp(join(tmpdir(), 'cutline-ingest-')),
-      started = Date.now();
-    await db.collection('assets').updateOne(
-      { id: asset.id },
-      {
-        $set: {
-          status: 'ingesting',
-          [`meta.stages.${stage}`]: { status: 'running' },
-        },
-      },
-    );
-    const pct = () =>
-      Math.round(
-        (ingestStages.filter((name) => states[name]?.status === 'done').length /
-          ingestStages.length) *
-          100,
-      );
-    try {
-      if (
-        ['probe', 'proxy', 'audio', 'waveform', 'scenes', 'silences'].includes(
-          stage,
+  async (job) =>
+    inJobTrace(
+      `ingest.${job.data.stage ?? 'schedule'}`,
+      job.data.traceContext,
+      async () => {
+        const asset = await get(job.data.assetId);
+        if (
+          !(await db
+            .collection('projects')
+            .findOne({ id: asset.projectId, deleted: { $ne: true } }))
         )
-      )
-        await storage.download(asset.storageKey, join(directory, 'original'));
-      await publish(events, {
-        projectId: asset.projectId,
-        type: 'ingest.stage',
-        payload: { assetId: asset.id, stage, pct: pct() },
-      });
-      const output = await executeStage(stage, asset, directory, db, storage);
-      await db.collection('assets').updateOne(
-        { id: asset.id },
-        {
-          $set: {
-            [`meta.stages.${stage}`]: {
-              status: 'done',
-              elapsedMs: Date.now() - started,
-            },
-            [`meta.outputs.${stage}`]: output,
-          },
-        },
-      );
-      await schedule(await get(asset.id));
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Unknown stage failure';
-      await db.collection('assets').updateOne(
-        { id: asset.id },
-        {
-          $set: {
-            status: 'failed',
-            [`meta.stages.${stage}`]: {
-              status: 'failed',
-              error: message,
-              elapsedMs: Date.now() - started,
+          throw new Error('Project deleted');
+        const stage = job.data.stage;
+        if (!stage) return schedule(asset);
+        const states = (asset.meta.stages ?? {}) as Record<
+          string,
+          { status: string }
+        >;
+        if (states[stage]?.status === 'done') return schedule(asset);
+        const directory = await mkdtemp(join(tmpdir(), 'cutline-ingest-')),
+          started = Date.now();
+        await db.collection('assets').updateOne(
+          { id: asset.id },
+          {
+            $set: {
+              status: 'ingesting',
+              [`meta.stages.${stage}`]: { status: 'running' },
             },
           },
-        },
-      );
-      await publish(events, {
-        projectId: asset.projectId,
-        type: 'ingest.stage',
-        payload: { assetId: asset.id, stage, error: message, pct: pct() },
-      });
-      throw error;
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  },
+        );
+        const pct = () =>
+          Math.round(
+            (ingestStages.filter((name) => states[name]?.status === 'done')
+              .length /
+              ingestStages.length) *
+              100,
+          );
+        try {
+          if (
+            [
+              'probe',
+              'proxy',
+              'audio',
+              'waveform',
+              'scenes',
+              'silences',
+            ].includes(stage)
+          )
+            await storage.download(
+              asset.storageKey,
+              join(directory, 'original'),
+            );
+          await publish(events, {
+            projectId: asset.projectId,
+            type: 'ingest.stage',
+            payload: { assetId: asset.id, stage, pct: pct() },
+          });
+          const output = await executeStage(
+            stage,
+            asset,
+            directory,
+            db,
+            storage,
+          );
+          await db.collection('assets').updateOne(
+            { id: asset.id },
+            {
+              $set: {
+                [`meta.stages.${stage}`]: {
+                  status: 'done',
+                  elapsedMs: Date.now() - started,
+                },
+                [`meta.outputs.${stage}`]: output,
+              },
+            },
+          );
+          await schedule(await get(asset.id));
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'Unknown stage failure';
+          await db.collection('assets').updateOne(
+            { id: asset.id },
+            {
+              $set: {
+                status: 'failed',
+                [`meta.stages.${stage}`]: {
+                  status: 'failed',
+                  error: message,
+                  elapsedMs: Date.now() - started,
+                },
+              },
+            },
+          );
+          await publish(events, {
+            projectId: asset.projectId,
+            type: 'ingest.stage',
+            payload: { assetId: asset.id, stage, error: message, pct: pct() },
+          });
+          throw error;
+        } finally {
+          await rm(directory, { recursive: true, force: true });
+        }
+      },
+    ),
   {
     prefix: process.env.QUEUE_PREFIX ?? 'cutline',
     connection,
@@ -197,6 +224,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const)
       events.disconnect();
       storage.client.destroy();
       await mongo.close();
+      await shutdownTracing();
       process.exit(0);
     })();
   });

@@ -22,7 +22,16 @@ import {
   TPS,
   type Range,
 } from './tools';
+import { creative, highlights } from './creative';
 export interface Context {
+  scenes?:
+    | {
+        assetId: string;
+        startTicks: number;
+        endTicks: number;
+        description?: string;
+      }[]
+    | undefined;
   timeline: Timeline;
   assets: Asset[];
   transcripts: Transcript[];
@@ -176,13 +185,30 @@ export function propose(context: Context, raw: unknown, maxOps = 500) {
       ),
       current = duration(draft);
     if (current > end) {
-      const op: Op = {
-        type: 'rippleDelete',
-        startTicks: end,
-        endTicks: current,
-      };
-      ops.push(op);
-      draft = applyGroup(draft, [op], context.assets).timeline;
+      const count = Math.max(1, Math.ceil(decision.targetDurationSec / 60)),
+        windows = highlights(
+          { ...context, timeline: draft },
+          count,
+          Math.min(15, decision.targetDurationSec / count),
+          decision.targetDurationSec / count,
+        );
+      const removed: Range[] = [];
+      let cursor = 0;
+      for (const window of windows) {
+        if (window.startTicks > cursor)
+          removed.push({ startTicks: cursor, endTicks: window.startTicks });
+        cursor = window.endTicks;
+      }
+      if (cursor < current)
+        removed.push({ startTicks: cursor, endTicks: current });
+      const edits: Op[] = removed
+        .reverse()
+        .map((range) => ({ type: 'rippleDelete', ...range }));
+      ops.push(...edits);
+      draft = applyGroup(draft, edits, context.assets).timeline;
+      warnings.push(
+        'Target duration uses heuristic sentence windows, with evenly spaced fallback when no transcript is available',
+      );
     } else if (current < end * 0.9)
       throw new Error(
         'Requested duration exceeds available edited footage; no footage will be invented',
@@ -204,22 +230,11 @@ export function propose(context: Context, raw: unknown, maxOps = 500) {
     } else
       warnings.push('No timestamped words available for caption generation');
   }
-  const unsupported = decision.actions.filter((a) =>
-    [
-      'chapters',
-      'highlights',
-      'shorts',
-      'broll',
-      'audio_cleanup',
-      'music',
-      'reference',
-    ].includes(a),
-  );
-  // TODO(phase-6): Extend deterministic tools for creative and multimodal actions.
-  if (unsupported.length)
-    throw new Error(
-      `Creative actions are not implemented yet: ${unsupported.join(', ')}`,
-    );
+  draft = applyGroup(timeline, ops, context.assets).timeline;
+  const additions = creative({ ...context, timeline: draft }, decision);
+  ops.push(...additions.ops);
+  warnings.push(...additions.warnings);
+  draft = additions.timeline;
   if (ops.length > maxOps)
     throw new Error(
       `Proposed ${ops.length} operations exceeds the per-run limit ${maxOps}`,
@@ -241,5 +256,8 @@ export function propose(context: Context, raw: unknown, maxOps = 500) {
     warnings: [...new Set(warnings)],
     cutCount: cuts.length,
     durationTicks: duration(draft),
+    shorts: additions.shorts,
+    highlights: additions.highlights,
+    reference: additions.reference,
   };
 }

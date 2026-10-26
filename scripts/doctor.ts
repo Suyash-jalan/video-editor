@@ -1,9 +1,17 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
+import { resolve } from 'node:path';
 import { configSchema } from '../apps/api/src/config';
 import { checkDependencies } from '../apps/api/src/readiness';
 if (existsSync('.env')) loadEnvFile('.env');
+const venvPython = resolve(
+  process.platform === 'win32'
+    ? '.venv/Scripts/python.exe'
+    : '.venv/bin/python',
+);
+if (!process.env.PYTHON_PATH && existsSync(venvPython))
+  process.env.PYTHON_PATH = venvPython;
 let failures = 0;
 function result(name: string, ok: boolean, fix: string) {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ` — ${fix}`}`);
@@ -51,6 +59,21 @@ for (const [name, command, args, fix] of [
   result(name, check.status === 0, fix);
 }
 const config = configSchema.parse(process.env);
+if (process.env.ASR_PROVIDER === 'faster-whisper') {
+  const deps = spawnSync(
+    process.env.PYTHON_PATH ?? 'python',
+    [
+      '-c',
+      'import faster_whisper, av; print(faster_whisper.__version__, av.__version__)',
+    ],
+    { encoding: 'utf8', timeout: 30000, windowsHide: true },
+  );
+  result(
+    'Local ASR Python dependencies',
+    deps.status === 0,
+    'Install apps/worker-ml/requirements.txt in the selected Python environment',
+  );
+}
 const services = await checkDependencies(config);
 for (const [name, status] of Object.entries(services))
   result(
@@ -59,6 +82,6 @@ for (const [name, status] of Object.entries(services))
     `${status.detail ?? 'unreachable'}; run docker compose up -d and inspect docker compose logs`,
   );
 console.log(
-  `${failures === 0 ? 'Ready.' : `${failures} check(s) failed. Phase 0 gate is not passed.`}`,
+  `${failures === 0 ? 'Ready.' : `${failures} check(s) failed. Fix these before starting the app.`}`,
 );
 process.exitCode = failures ? 1 : 0;

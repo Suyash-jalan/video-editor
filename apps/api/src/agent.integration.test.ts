@@ -8,6 +8,7 @@ import { buildApp } from './app';
 import { configSchema } from './config';
 import { TimelineStore } from './persistence';
 import type { AgentRow } from './agent-types';
+import { makeShorts } from '@cutline/agent';
 describe.skipIf(process.env.RUN_AGENT_INTEGRATION !== '1')(
   'real asynchronous agent draft/commit workflow',
   () => {
@@ -173,6 +174,95 @@ describe.skipIf(process.env.RUN_AGENT_INTEGRATION !== '1')(
       expect(
         await store.db.collection('opLog').countDocuments({ projectId }),
       ).toBe(4);
+    });
+    it('saves Shorts independently and supports idempotency, isolation, and whole-project undo', async () => {
+      const row = await wait(await start('Add captions')),
+        context = evaluationContext();
+      context.assets[0]!.durationTicks = 90 * 705600000;
+      context.timeline.clips[0]!.outTicks = 90 * 705600000;
+      await store.db
+        .collection('assets')
+        .updateOne(
+          { projectId, id: context.assets[0]!.id },
+          { $set: { durationTicks: 90 * 705600000 } },
+        );
+      const shorts = makeShorts(context).map((short) => ({
+        ...short,
+        id: randomUUID(),
+      }));
+      await store.db
+        .collection<AgentRow>('agentRuns')
+        .updateOne({ id: row.id }, { $set: { shorts } });
+      const endpoint = `/agent/runs/${row.id}/shorts/${shorts[0]!.id}/commit`;
+      const saved = await app.inject({
+        method: 'POST',
+        url: endpoint,
+        headers: headers(),
+      });
+      expect(saved.statusCode, saved.body).toBe(200);
+      const shortId = saved.json().projectId;
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: endpoint,
+            headers: headers(),
+          })
+        ).json().projectId,
+      ).toBe(shortId);
+      const loaded = await store.load(row.ownerId, shortId);
+      expect(loaded.timeline.clips.length).toBeGreaterThan(0);
+      expect(loaded.timeline.settings.height).toBe(1920);
+      const clonedId = loaded.timeline.clips[0]!.assetId;
+      expect(clonedId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(
+        (await app.inject({ url: `/assets/${clonedId}`, headers: headers() }))
+          .statusCode,
+      ).toBe(200);
+      expect(
+        (await store.db.collection('assets').findOne({ projectId: shortId }))!
+          .storageKey,
+      ).toBe(context.assets[0]!.storageKey);
+      await store.append(
+        row.ownerId,
+        shortId,
+        { baseSeq: 1, groupId: 'undo-short', ops: [] },
+        'undo',
+      );
+      expect((await store.load(row.ownerId, shortId)).timeline.clips).toEqual(
+        [],
+      );
+      await store.append(
+        row.ownerId,
+        shortId,
+        { baseSeq: 2, groupId: 'redo-short', ops: [] },
+        'redo',
+      );
+      expect((await store.load(row.ownerId, shortId)).timeline.clips).toEqual(
+        loaded.timeline.clips,
+      );
+      const rejected = await app.inject({
+        method: 'POST',
+        url: `/agent/runs/${row.id}/shorts/${shorts[1]!.id}/reject`,
+        headers: headers(),
+      });
+      expect(rejected.json().status).toBe('rejected');
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: `/agent/runs/${row.id}/shorts/${shorts[1]!.id}/commit`,
+            headers: headers(),
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect(
+        (await store.db
+          .collection<AgentRow>('agentRuns')
+          .findOne({ id: row.id }))!.shorts![2]!.status,
+      ).toBe('draft');
     });
     it('halts before a provider call when the run budget is insufficient and releases reservations', async () => {
       const old = process.env.AGENT_RUN_TOKEN_BUDGET;

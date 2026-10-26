@@ -54,6 +54,7 @@ export const agentRunInputSchema = z
       .object({
         draftRunId: z.string().uuid().optional(),
         referenceAssetId: z.string().uuid().optional(),
+        excludedActions: z.array(actionSchema).max(16).optional(),
       })
       .strict()
       .optional(),

@@ -57,8 +57,23 @@ function Layer({
       video.currentTime = Math.max(0, expected);
     video.playbackRate = clip.speed;
     video.muted = track.muted || !active;
+    const duck = clip.effects
+      .filter((e) => e.type === 'duck')
+      .reduce(
+        (db, e) =>
+          db +
+          (e.type === 'duck' &&
+          e.ranges.some(
+            (r) =>
+              time * 705600000 >= r.startTicks && time * 705600000 < r.endTicks,
+          )
+            ? e.gainDb
+            : 0),
+        0,
+      );
     if (gain.current)
-      gain.current.gain.value = 10 ** ((clip.volumeDb + track.gainDb) / 20);
+      gain.current.gain.value =
+        10 ** ((clip.volumeDb + track.gainDb + duck) / 20);
     else
       video.volume = Math.min(1, 10 ** ((clip.volumeDb + track.gainDb) / 20));
     if (playing && active && video.paused)
@@ -85,7 +100,7 @@ function Layer({
               position: 'absolute',
               width: '100%',
               height: '100%',
-              objectFit: 'contain',
+              objectFit: clip.transform.crop ? 'cover' : 'contain',
               transform: `translate(${clip.transform.x}px,${clip.transform.y}px) scale(${clip.transform.scale}) rotate(${clip.transform.rotation}deg)`,
             }
           : { display: 'none' }
@@ -156,25 +171,47 @@ export function Preview({
       (c) => c.startTicks <= playhead && c.endTicks > playhead,
     );
     if (!caption) return;
-    ctx.font = `bold ${caption.style === 'bold' ? 38 : 28}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 5;
+    const fontSize = Math.min(
+      element.height * (caption.style === 'bold' ? 0.065 : 0.05),
+      element.width * (caption.style === 'bold' ? 0.08 : 0.06),
+    );
+    ctx.font = `bold ${fontSize}px sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.lineWidth = Math.max(2, fontSize * 0.08);
     ctx.strokeStyle = '#000';
-    ctx.fillStyle = '#fff';
-    const text = caption.words.map((w) => w.text).join(' ');
-    ctx.strokeText(
-      text,
-      element.width / 2,
-      element.height - 50,
-      element.width - 40,
-    );
-    ctx.fillText(
-      text,
-      element.width / 2,
-      element.height - 50,
-      element.width - 40,
-    );
-  }, [timeline.captions, playhead]);
+    const lines: (typeof caption.words)[] = [[]];
+    for (const word of caption.words) {
+      const current = lines[lines.length - 1]!;
+      if (
+        current.length &&
+        ctx.measureText([...current, word].map((w) => w.text).join(' ')).width >
+          element.width * 0.9
+      )
+        lines.push([word]);
+      else current.push(word);
+    }
+    lines.forEach((words, index) => {
+      const text = words.map((w) => w.text).join(' '),
+        y = element.height * 0.92 - (lines.length - 1 - index) * fontSize * 1.2;
+      let x = (element.width - ctx.measureText(text).width) / 2;
+      for (const word of words) {
+        ctx.fillStyle =
+          caption.style === 'bold' &&
+          word.startTicks <= playhead &&
+          word.endTicks > playhead
+            ? '#ffd400'
+            : '#fff';
+        ctx.strokeText(word.text, x, y);
+        ctx.fillText(word.text, x, y);
+        x += ctx.measureText(word.text + ' ').width;
+      }
+    });
+  }, [
+    timeline.captions,
+    playhead,
+    timeline.settings.width,
+    timeline.settings.height,
+  ]);
   useEffect(
     () => () => {
       void context?.close();
@@ -191,6 +228,8 @@ export function Preview({
         className="preview-stage"
         style={{
           aspectRatio: `${timeline.settings.width}/${timeline.settings.height}`,
+          maxWidth: `${(450 * timeline.settings.width) / timeline.settings.height}px`,
+          marginInline: 'auto',
         }}
       >
         {[...timeline.tracks]
@@ -225,8 +264,14 @@ export function Preview({
           })}
         <canvas
           ref={canvas}
-          width={960}
-          height={540}
+          width={
+            timeline.settings.width >= timeline.settings.height ? 960 : 540
+          }
+          height={Math.round(
+            ((timeline.settings.width >= timeline.settings.height ? 960 : 540) *
+              timeline.settings.height) /
+              timeline.settings.width,
+          )}
           className="caption-canvas"
         />
         {clips.length === 0 && (

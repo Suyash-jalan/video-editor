@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import type { Op, Timeline } from '@cutline/schema';
+import type { Op, Timeline, Asset } from '@cutline/schema';
+import { ClipMedia } from './ClipMedia';
 import {
   clipEnd,
   duration,
@@ -8,6 +9,8 @@ import {
 } from '@cutline/timeline-engine';
 interface Props {
   timeline: Timeline;
+  assets: Asset[];
+  wordTicks?: number[];
   playhead: number;
   seek: (tick: number) => void;
   selected: string[];
@@ -21,6 +24,8 @@ interface Props {
 }
 export function TimelineView({
   timeline,
+  assets,
+  wordTicks = [],
   playhead,
   seek,
   selected,
@@ -35,7 +40,7 @@ export function TimelineView({
   const pane = useRef<HTMLDivElement>(null);
   const seconds = Math.max(30, ticksToSeconds(duration(timeline)) + 10),
     totalWidth = seconds * zoom;
-  const timeAt = (x: number) =>
+  const rawTimeAt = (x: number) =>
     secondsToTicks(
       Math.max(
         0,
@@ -46,6 +51,24 @@ export function TimelineView({
           zoom,
       ),
     );
+  const timeAt = (x: number) => {
+    const raw = rawTimeAt(x),
+      candidates = [
+        playhead,
+        ...timeline.markers.map((m) => m.timeTicks),
+        ...timeline.clips.flatMap((c) => [
+          c.startTicks,
+          clipEnd(c, timeline.settings.fps),
+        ]),
+        ...wordTicks,
+      ],
+      closest = candidates.reduce(
+        (best, tick) =>
+          Math.abs(tick - raw) < Math.abs(best - raw) ? tick : best,
+        raw + 705600000,
+      );
+    return Math.abs(closest - raw) <= (705600000 * 8) / zoom ? closest : raw;
+  };
   return (
     <section className="timeline-panel" aria-label="Multitrack timeline">
       <div
@@ -102,6 +125,30 @@ export function TimelineView({
                 <div className="track-label">
                   <strong>{track.name}</strong>
                   <small>{track.kind}</small>
+                  <input
+                    aria-label={`${track.name} gain dB`}
+                    type="number"
+                    min={-96}
+                    max={24}
+                    step={1}
+                    defaultValue={track.gainDb}
+                    key={`${track.id}-${track.gainDb}`}
+                    disabled={busy || track.locked}
+                    onBlur={(event) => {
+                      const value = Number(event.target.value);
+                      if (Number.isFinite(value) && value !== track.gainDb)
+                        void change([
+                          {
+                            type: 'updateTrack',
+                            trackId: track.id,
+                            props: {
+                              gainDb: Math.max(-96, Math.min(24, value)),
+                            },
+                          },
+                        ]);
+                    }}
+                    style={{ width: 65 }}
+                  />
                   <div className="row">
                     <button
                       aria-label={`${track.name} mute`}
@@ -179,6 +226,10 @@ export function TimelineView({
                         if (event.key === 'Enter') select([clip.id]);
                       }}
                     >
+                      <ClipMedia
+                        asset={assets.find((a) => a.id === clip.assetId)}
+                        clip={clip}
+                      />
                       {(['start', 'end'] as const).map((edge) => (
                         <button
                           key={edge}

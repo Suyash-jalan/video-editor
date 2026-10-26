@@ -8,7 +8,7 @@ import {
   type Asset,
 } from '@cutline/schema';
 import { Storage } from '@cutline/storage';
-import { ingestQueue } from '@cutline/queue';
+import { ingestQueue, traced } from '@cutline/queue';
 import { ApiError, type TimelineStore } from './persistence';
 import type { Config } from './config';
 export interface UploadRow {
@@ -222,7 +222,7 @@ export async function registerMedia(
     queue ??= ingestQueue();
     await queue.add(
       'ingest',
-      { assetId: row._id, projectId: row.projectId },
+      traced({ assetId: row._id, projectId: row.projectId }),
       { jobId: `ingest-${row._id}` },
     );
     return { assetId: row._id, status: 'queued' };
@@ -254,6 +254,22 @@ export async function registerMedia(
     const item = await asset(request);
     if (!item.proxyKey) throw new ApiError(409, 'Proxy is not ready');
     return { url: await storage.signed(item.proxyKey) };
+  });
+  app.get('/assets/:id/derived-urls', async (request) => {
+    const item = await asset(request),
+      output = (
+        item.meta.outputs as Record<string, Record<string, unknown>> | undefined
+      )?.waveform;
+    return {
+      waveform:
+        typeof output?.waveformKey === 'string'
+          ? await storage.signed(output.waveformKey)
+          : null,
+      thumbnails:
+        typeof output?.thumbnailKey === 'string'
+          ? await storage.signed(output.thumbnailKey)
+          : null,
+    };
   });
   for (const collection of ['transcripts', 'scenes'] as const)
     app.get(

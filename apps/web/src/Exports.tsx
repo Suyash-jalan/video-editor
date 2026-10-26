@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import { Diagnostics } from './Diagnostics';
 interface ExportRow {
   id: string;
   status: string;
@@ -26,17 +27,17 @@ export function Exports({
     void refresh().catch((e) => setError(String(e)));
     const interval = setInterval(
       () => void refresh().catch((e) => setError(String(e))),
-      1500,
+      3000,
     );
     return () => clearInterval(interval);
   }, [projectId]);
   async function download(id: string) {
+    setError('');
     try {
       const { url } = await api<{ url: string }>(`/renders/${id}/download-url`);
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = 'cutline.mp4';
-      anchor.target = '_blank';
       anchor.rel = 'noopener';
       anchor.click();
     } catch (e) {
@@ -46,6 +47,36 @@ export function Exports({
   return (
     <section className="panel exports">
       <h3>Export</h3>
+      <div className="row">
+        {(['srt', 'vtt'] as const).map((format) => (
+          <button
+            className="secondary"
+            key={format}
+            disabled={disabled}
+            onClick={() =>
+              void api<{ srt: string; vtt: string }>(
+                `/projects/${projectId}/export-notes?seq=${seq}`,
+              )
+                .then((notes) => {
+                  const url = URL.createObjectURL(
+                      new Blob([notes[format]], {
+                        type: 'text/plain;charset=utf-8',
+                      }),
+                    ),
+                    anchor = document.createElement('a');
+                  anchor.href = url;
+                  anchor.download = `captions.${format}`;
+                  anchor.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                })
+                .catch((e) => setError(String(e)))
+            }
+          >
+            Download {format.toUpperCase()}
+          </button>
+        ))}
+      </div>
+      <Diagnostics projectId={projectId} />
       <form
         onSubmit={(event) => {
           event.preventDefault();

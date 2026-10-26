@@ -6,6 +6,7 @@ const result = spawnSync(
     'run',
     'packages/render-graph',
     'apps/worker-media/src/render.smoke.test.ts',
+    'apps/worker-media/src/render.edges.test.ts',
   ],
   {
     stdio: 'inherit',

@@ -3,9 +3,10 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "@cutline/observability": "workspace:*",
+    "@cutline/schema": "workspace:*",
     "bullmq": "^5.61.2",
-    "ioredis": "^5.8.2",
-    "@cutline/schema": "workspace:*"
+    "ioredis": "^5.8.2"
   },
   "version": "0.0.0",
   "private": true

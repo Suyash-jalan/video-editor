@@ -5,6 +5,7 @@ const result = spawnSync(
     'node_modules/vitest/vitest.mjs',
     'run',
     'apps/api/src/media.integration.test.ts',
+    'apps/worker-media/src/vision.integration.test.ts',
   ],
   {
     stdio: 'inherit',

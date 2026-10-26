@@ -9,12 +9,13 @@ import {
 } from '@cutline/timeline-engine';
 import { api } from './api';
 import { useTimeline } from './useTimeline';
-import { UploadManager } from './UploadManager';
+import { MediaLibrary } from './MediaLibrary';
 import { TimelineView } from './TimelineView';
 import { Preview } from './Preview';
 import { Inspector } from './Inspector';
 import { Exports } from './Exports';
 import { AgentPanel, type DraftView } from './AgentPanel';
+import { Markers } from './Markers';
 export function Editor({ project }: { project: Project }) {
   const [assets, setAssets] = useState<Asset[]>([]),
     [selected, setSelected] = useState<string[]>([]),
@@ -53,7 +54,7 @@ export function Editor({ project }: { project: Project }) {
     void refresh().catch((e) => setError(String(e)));
     const timer = setInterval(
       () => void refresh().catch((e) => setError(String(e))),
-      3000,
+      10000,
     );
     return () => clearInterval(timer);
   }, [project.id]);
@@ -206,66 +207,17 @@ export function Editor({ project }: { project: Project }) {
         </p>
       )}
       <div className="editor-columns">
-        <aside className="panel media-sidebar">
-          <UploadManager
-            projectId={project.id}
-            onUploaded={() => void refresh()}
-          />
-          <h3>Media</h3>
-          {assets.length === 0 && (
-            <p className="muted">Upload footage to build your first edit.</p>
-          )}
-          {assets.map((asset) => (
-            <div className="asset" key={asset.id}>
-              <strong>{String(asset.meta.name ?? asset.id)}</strong>
-              <small>
-                {asset.status} ·{' '}
-                {Object.entries(
-                  (asset.meta.stages ?? {}) as Record<
-                    string,
-                    { status: string }
-                  >,
-                )
-                  .filter(([, s]) => s.status === 'running')
-                  .map(([name]) => name)
-                  .join(', ')}
-              </small>
-              <div className="row">
-                <button
-                  disabled={busy || !asset.durationTicks}
-                  onClick={() => void insert(asset)}
-                >
-                  Insert
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() =>
-                    void api<Transcript[]>(`/assets/${asset.id}/transcript`)
-                      .then((t) => setTranscript(t[0]))
-                      .catch((e) => setError(String(e)))
-                  }
-                >
-                  Transcript
-                </button>
-              </div>
-            </div>
-          ))}
-          {transcript && (
-            <section>
-              <h3>Transcript · {transcript.provider}</h3>
-              <p className="notice">{transcript.note}</p>
-              {transcript.words.map((w, i) => (
-                <button
-                  className="word"
-                  key={i}
-                  onClick={() => seek(w.startTicks)}
-                >
-                  {w.text}{' '}
-                </button>
-              ))}
-            </section>
-          )}
-        </aside>
+        <MediaLibrary
+          projectId={project.id}
+          assets={assets}
+          timeline={timeline}
+          busy={busy}
+          insert={insert}
+          refresh={refresh}
+          seek={seek}
+          change={change}
+          onTranscript={setTranscript}
+        />
         <section>
           <Preview
             timeline={timeline}
@@ -292,7 +244,14 @@ export function Editor({ project }: { project: Project }) {
           </label>
         </section>
         <aside>
+          <Markers
+            timeline={timeline}
+            playhead={playhead}
+            busy={busy}
+            change={change}
+          />
           <AgentPanel
+            assets={assets}
             projectId={project.id}
             onDraft={setDraft}
             onCommitted={reload}
@@ -383,6 +342,25 @@ export function Editor({ project }: { project: Project }) {
         </label>
       </div>
       <TimelineView
+        assets={assets}
+        wordTicks={
+          transcript
+            ? timeline.clips
+                .filter((c) => c.assetId === transcript.assetId)
+                .flatMap((c) =>
+                  transcript.words
+                    .filter(
+                      (w) =>
+                        w.startTicks >= c.inTicks && w.startTicks < c.outTicks,
+                    )
+                    .map(
+                      (w) =>
+                        c.startTicks +
+                        Math.round((w.startTicks - c.inTicks) / c.speed),
+                    ),
+                )
+            : []
+        }
         timeline={timeline}
         playhead={playhead}
         seek={seek}

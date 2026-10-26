@@ -72,6 +72,15 @@ export const transformSchema = z
   .strict();
 export const effectSchema = z.discriminatedUnion('type', [
   z
+    .object({
+      type: z.literal('duck'),
+      gainDb: finite.min(-36).max(0),
+      ranges: z
+        .array(z.object({ startTicks: tick, endTicks: tick }).strict())
+        .max(1000),
+    })
+    .strict(),
+  z
     .object({ type: z.literal('denoise'), amount: finite.min(0).max(1) })
     .strict(),
   z

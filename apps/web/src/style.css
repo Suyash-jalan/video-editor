@@ -235,7 +235,7 @@ select {
   color: var(--muted);
 }
 .track-row {
-  height: 85px;
+  height: 110px;
   position: relative;
   border-bottom: 1px solid var(--border);
   background: repeating-linear-gradient(
@@ -267,6 +267,18 @@ select {
 .track-label button {
   font-size: 9px;
   padding: 4px 6px;
+}
+.track-label input {
+  padding: 2px 4px;
+  font-size: 10px;
+}
+.word[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--surface);
+}
+.clip-media + span,
+.timeline-clip > small {
+  position: relative;
 }
 .timeline-clip {
   position: absolute;

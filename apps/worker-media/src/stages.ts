@@ -3,6 +3,7 @@ import type { Db } from 'mongodb';
 import { type Asset, type IngestStage, type Transcript } from '@cutline/schema';
 import { Storage } from '@cutline/storage';
 import { ffmpeg, run } from './process';
+import { indexVision } from './vision';
 import {
   localEmbedding,
   silenceRanges,
@@ -20,7 +21,7 @@ interface Probe {
     avg_frame_rate?: string;
     r_frame_rate?: string;
     tags?: Record<string, string>;
-    side_data_list?: unknown[];
+    side_data_list?: { rotation?: number }[];
   }[];
 }
 export async function executeStage(
@@ -62,14 +63,21 @@ export async function executeStage(
           ? 'image'
           : 'video'
         : 'audio';
+      const rotation = Number(
+          picture?.side_data_list?.find((side) => side.rotation !== undefined)
+            ?.rotation ??
+            picture?.tags?.rotate ??
+            0,
+        ),
+        rotated = Math.abs(rotation) % 180 === 90;
       const props = {
         kind,
         durationTicks: ticks(isImage ? 5 : duration),
         hasAudio: !!sound,
         ...(picture
           ? {
-              width: picture.width,
-              height: picture.height,
+              width: rotated ? picture.height : picture.width,
+              height: rotated ? picture.width : picture.height,
               fps: { numerator, denominator },
             }
           : {}),
@@ -282,19 +290,9 @@ export async function executeStage(
       return { sceneCount: scenes.length };
     }
     case 'vision': {
-      if ((process.env.VISION_PROVIDER ?? 'mock') !== 'mock')
-        throw new Error('Configured vision provider is not implemented');
-      await db.collection('scenes').updateMany(
-        { assetId: asset.id },
-        {
-          $set: {
-            description:
-              'Mock visual analysis: no visual description inferred.',
-            visionProvider: 'mock',
-          },
-        },
-      );
-      return { provider: 'mock' };
+      return video
+        ? indexVision(asset, original, db)
+        : { provider: 'none', frames: 0, note: 'No video stream' };
     }
     case 'silences': {
       const ranges = audio

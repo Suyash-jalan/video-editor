@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { tick, type Asset } from '@cutline/schema';
-import { compile, type RenderPlan } from '@cutline/render-graph';
+import { compile, subtitles, type RenderPlan } from '@cutline/render-graph';
 import { Storage } from '@cutline/storage';
-import { renderFlow, type RenderJob } from '@cutline/queue';
+import { renderFlow, traced, type RenderJob } from '@cutline/queue';
 import { ApiError, type TimelineStore } from './persistence';
+import type { AgentRow } from './agent-types';
 export interface RenderRow {
   _id: string;
   id: string;
@@ -15,7 +16,13 @@ export interface RenderRow {
   status: 'queued' | 'running' | 'done' | 'failed' | 'canceled';
   preset: 'youtube-1080p' | 'shorts-1080x1920' | 'draft-540p';
   plan: RenderPlan;
-  segments: { status: 'queued' | 'done'; cached: boolean; key: string }[];
+  segments: {
+    status: 'queued' | 'done';
+    cached: boolean;
+    key: string;
+    elapsedMs?: number;
+    queueWaitMs?: number;
+  }[];
   audioKey?: string;
   outputKey?: string;
   pct: number;
@@ -47,6 +54,33 @@ export async function registerRenders(
     await store.project(user, row.projectId);
     return row;
   };
+  app.get('/projects/:id/export-notes', async (request) => {
+    const user = await owner(request),
+      { id } = z.object({ id: z.string().uuid() }).parse(request.params),
+      { seq } = z
+        .object({ seq: z.coerce.number().int().nonnegative() })
+        .parse(request.query);
+    const { timeline } = await store.load(user, id, seq),
+      used = [...new Set(timeline.clips.map((c) => c.assetId))],
+      assets = await store.db
+        .collection<Asset>('assets')
+        .find({ projectId: id, id: { $in: used } }, { projection: { _id: 0 } })
+        .limit(1000)
+        .toArray();
+    return {
+      seq,
+      srt: subtitles(timeline.captions, 'srt'),
+      vtt: subtitles(timeline.captions, 'vtt'),
+      licenses: assets.map((a) => ({
+        assetId: a.id,
+        name: String(a.meta.name ?? a.id),
+        source: a.source,
+        license: a.license ?? null,
+      })),
+      truncated: used.length > 1000,
+      note: 'Browser preview approximates crop/effects and timing. The FFmpeg render is authoritative.',
+    };
+  });
   app.post(
     '/projects/:id/renders',
     { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
@@ -57,6 +91,7 @@ export async function registerRenders(
           .object({
             preset: z.enum(['youtube-1080p', 'shorts-1080x1920', 'draft-540p']),
             seq: tick,
+            draftRunId: z.string().uuid().optional(),
             range: z
               .object({ startTicks: tick, endTicks: tick })
               .strict()
@@ -72,11 +107,27 @@ export async function registerRenders(
         })) >= 2
       )
         throw new ApiError(429, 'At most two active renders are allowed');
-      const { timeline } = await store.load(user, id, input.seq),
-        assets = await store.db
-          .collection<Asset>('assets')
-          .find({ projectId: id }, { projection: { _id: 0 } })
-          .toArray();
+      let { timeline } = await store.load(user, id, input.seq);
+      if (input.draftRunId) {
+        if (input.preset !== 'draft-540p')
+          throw new ApiError(422, 'Draft previews use the draft-540p preset');
+        const run = await store.db.collection<AgentRow>('agentRuns').findOne({
+          id: input.draftRunId,
+          ownerId: user,
+          projectId: id,
+          status: 'draft_ready',
+        });
+        if (!run?.draft || run.baseSeq !== input.seq)
+          throw new ApiError(
+            409,
+            'Draft is unavailable or its base version changed',
+          );
+        timeline = run.draft;
+      }
+      const assets = await store.db
+        .collection<Asset>('assets')
+        .find({ projectId: id }, { projection: { _id: 0 } })
+        .toArray();
       let plan: RenderPlan;
       try {
         plan = compile(timeline, assets, input.preset, input.range);
@@ -112,17 +163,17 @@ export async function registerRenders(
         await flow.add({
           name: 'finalize',
           queueName: 'cutline-render',
-          data: { renderId, kind: 'finalize' } satisfies RenderJob,
+          data: traced({ renderId, kind: 'finalize' } satisfies RenderJob),
           opts: { jobId: `render-${renderId}-parent`, attempts: 3 },
           children: [
             ...plan.segments.map((segment) => ({
               name: 'segment',
               queueName: 'cutline-render',
-              data: {
+              data: traced({
                 renderId,
                 kind: 'segment',
                 index: segment.index,
-              } satisfies RenderJob,
+              } satisfies RenderJob),
               opts: {
                 jobId: `render-${renderId}-${segment.index}`,
                 attempts: 3,
@@ -133,7 +184,7 @@ export async function registerRenders(
             {
               name: 'audio',
               queueName: 'cutline-render',
-              data: { renderId, kind: 'audio' } satisfies RenderJob,
+              data: traced({ renderId, kind: 'audio' } satisfies RenderJob),
               opts: {
                 jobId: `render-${renderId}-audio`,
                 attempts: 3,

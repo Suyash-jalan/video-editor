@@ -24,9 +24,12 @@
     "eval:live": "tsx scripts/eval.ts --live",
     "test:e2e": "playwright test",
     "bench:timeline": "tsx scripts/bench/timeline.ts",
+    "bench:render": "tsx scripts/bench/render.ts",
+    "bench:ingest": "tsx scripts/bench/ingest.ts",
     "test:coverage": "vitest run --coverage",
     "doctor": "tsx scripts/doctor.ts",
     "fixtures": "node scripts/make-fixtures.mjs",
+    "seed": "tsx scripts/seed.ts",
     "prepare": "husky"
   },
   "devDependencies": {

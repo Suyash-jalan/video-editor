@@ -5,6 +5,8 @@ import { agentRunInputSchema } from '@cutline/schema';
 import { ApiError, type TimelineStore } from './persistence';
 import { numberEnv } from './agent-types';
 import { createAgentService } from './agent-service';
+import { registerShorts } from './shorts';
+import { registerDiagnostics } from './diagnostics';
 export type { AgentRow } from './agent-types';
 export async function registerAgent(
   app: FastifyInstance,
@@ -12,6 +14,8 @@ export async function registerAgent(
   owner: (r: FastifyRequest) => Promise<string>,
   startOnBoot = false,
 ) {
+  registerShorts(app, store, owner);
+  registerDiagnostics(app, store, owner);
   const service = createAgentService(app, store, startOnBoot),
     { rows, finish } = service;
   const get = async (request: FastifyRequest) => {

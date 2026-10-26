@@ -168,6 +168,18 @@ export function audioArgs(
         `volume=${c.volumeDb + tracks.get(c.trackId)!.gainDb}dB`,
       ];
     if (c.effects.some((e) => e.type === 'denoise')) chain.push('afftdn');
+    for (const effect of c.effects)
+      if (effect.type === 'duck' && effect.ranges.length) {
+        const active = effect.ranges
+          .map(
+            (r) =>
+              `between(t+${sec(c.startTicks)},${sec(r.startTicks)},${sec(r.endTicks)})`,
+          )
+          .join('+');
+        chain.push(
+          `volume='if(gt(${active},0),${10 ** (effect.gainDb / 20)},1)':eval=frame`,
+        );
+      }
     if (c.fades.inTicks)
       chain.push(`afade=t=in:st=0:d=${sec(c.fades.inTicks)}`);
     if (c.fades.outTicks)
@@ -181,7 +193,7 @@ export function audioArgs(
     labels.push(`[a${i}]`);
   });
   filters.push(
-    `${labels.join('')}amix=inputs=${labels.length}:duration=longest:dropout_transition=0:normalize=0,atrim=start=${sec(plan.startTicks)}:end=${sec(plan.endTicks)},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1:LRA=11[audio]`,
+    `${labels.join('')}amix=inputs=${labels.length}:duration=longest:dropout_transition=0:normalize=0,atrim=start=${sec(plan.startTicks)}:end=${sec(plan.endTicks)},asetpts=PTS-STARTPTS${clips.length ? ",loudnorm=I=-14:TP=-1:LRA=11,aeval='if(isnan(val(0))+isinf(val(0)),0,val(0))|if(isnan(val(1))+isinf(val(1)),0,val(1))':c=stereo" : ''}[audio]`,
   );
   return [
     ...args,
@@ -196,6 +208,10 @@ export function audioArgs(
     '192k',
     '-ar',
     '48000',
+    '-ac',
+    '2',
+    '-channel_layout',
+    'stereo',
     '-t',
     sec(plan.endTicks - plan.startTicks),
     output,

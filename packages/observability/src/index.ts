@@ -1,5 +1,17 @@
 import pino from 'pino';
-import { Registry, collectDefaultMetrics, Counter } from 'prom-client';
+import {
+  Registry,
+  collectDefaultMetrics,
+  Counter,
+  Histogram,
+} from 'prom-client';
+export {
+  configureTracing,
+  inRequestTrace,
+  inJobTrace,
+  traceCarrier,
+  shutdownTracing,
+} from './tracing';
 export function createLogger(service: string, level = 'info') {
   return pino({
     name: service,
@@ -22,6 +34,12 @@ export function createMetrics() {
     labelNames: ['method', 'route', 'status'],
     registers: [registry],
   });
-  return { registry, requests };
+  const latency = new Histogram({
+    name: 'cutline_http_duration_seconds',
+    help: 'HTTP response duration',
+    labelNames: ['method', 'route'],
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 15],
+    registers: [registry],
+  });
+  return { registry, requests, latency };
 }
-// TODO(phase-7): Add cross-process OTel traces, job metrics and dashboards.

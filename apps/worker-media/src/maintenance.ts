@@ -37,6 +37,15 @@ export async function maintain(db: Db, storage: Storage) {
       .countDocuments({ projectId: project.id, status: 'ingesting' });
     if (active) continue;
     const prefix = `${project.ownerId}/${project.id}/`;
+    // A Short uses immutable source objects. Retain this tombstone and its quota
+    // until dependent assets are removed, then retry cleanup on the next sweep.
+    const dependents = await db.collection('assets').countDocuments({
+      projectId: { $ne: project.id },
+      storageKey: {
+        $regex: `^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
+      },
+    });
+    if (dependents) continue;
     let continuation: string | undefined;
     for (const upload of await db
       .collection('uploads')

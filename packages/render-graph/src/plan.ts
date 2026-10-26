@@ -6,7 +6,7 @@ import {
   frameTicks,
   snapToFrame,
 } from '@cutline/timeline-engine';
-export const ENGINE_VERSION = 'cutline-render-1';
+export const ENGINE_VERSION = 'cutline-render-2';
 export const presets = {
   'youtube-1080p': { width: 1920, height: 1080, crf: 20 },
   'shorts-1080x1920': { width: 1080, height: 1920, crf: 20 },

@@ -62,7 +62,13 @@ export function App() {
         </a>
         <div className="row">
           {project && (
-            <button className="secondary" onClick={() => setProject(undefined)}>
+            <button
+              className="secondary"
+              onClick={() => {
+                setProject(undefined);
+                void loadProjects().catch((e) => setError(String(e)));
+              }}
+            >
               Projects
             </button>
           )}

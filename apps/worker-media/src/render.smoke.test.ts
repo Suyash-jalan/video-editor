@@ -21,6 +21,13 @@ describe.skipIf(process.env.RUN_RENDER_SMOKE !== '1')(
           clip('one', 0, 90),
           { ...clip('two', 90, 90), inTicks: 90 * F, outTicks: 180 * F },
         ];
+        t.clips[0]!.effects = [
+          {
+            type: 'duck',
+            gainDb: -12,
+            ranges: [{ startTicks: 0, endTicks: 30 * F }],
+          },
+        ];
         t.captions = [
           {
             id: 'caption',

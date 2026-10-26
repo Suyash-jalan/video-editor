@@ -1,9 +1,9 @@
 import type { Queue } from 'bullmq';
 import type { TimelineStore } from './persistence';
-import type { AgentRow } from './agent-types';
+import type { AgentRow, AgentJob } from './agent-types';
 export async function recoverAgentJobs(
   store: TimelineStore,
-  queue: Queue<{ runId: string }>,
+  queue: Queue<AgentJob>,
 ) {
   await store.ready();
   const pending = await store.db

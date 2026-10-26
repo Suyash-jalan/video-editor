@@ -1,5 +1,11 @@
 import { Queue, FlowProducer } from 'bullmq';
+import { traceCarrier } from '@cutline/observability';
+export const traced = <T extends object>(data: T) => ({
+  ...data,
+  traceContext: traceCarrier(),
+});
 export interface RenderJob {
+  traceContext?: Record<string, string>;
   renderId: string;
   kind: 'segment' | 'audio' | 'finalize';
   index?: number;
@@ -29,6 +35,7 @@ import {
   type IngestStage,
 } from '@cutline/schema';
 export interface IngestJob {
+  traceContext?: Record<string, string>;
   assetId: string;
   projectId: string;
   stage?: IngestStage;
