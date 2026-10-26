@@ -2,102 +2,54 @@
 
 ## Current state
 
-Phase 5 core now passes offline and live-local tests: 18 supported prompt evals,
-transcript-injection refusal, protected-clip validation, draft/plan/diff UI,
-commit/reject/cancel, one-group undo/redo, run/project budget caps, provider caching,
-and recovery after an interrupted API planner. Five real Mongo/Redis agent
-integration tests pass. Offline provider is explicitly labeled; compatible-provider
-protocol is tested against a local synthetic server, not a paid/live model. Phase 6
-creative tools remain to implement. The browser flow now also passes agent draft,
-commit, undo/redo, export and MP4 download. 60 unit/property/eval tests pass;
-overall measured line coverage is >88%, with >99% on engine and render-graph.
+Cutline now provides local accounts/projects, resumable private uploads, durable indexing, a manual multitrack editor, reversible agent drafts, licensed project-library B-roll/music, captions, independent Short projects, final MP4 exports, diagnostics and measured benchmarks. README.md contains current startup and demo instructions.
 
-Phase 4 core passes: deterministic render plans/FFmpeg args, golden snapshots,
-parallel video segments with content-addressed cache, continuous audio mix,
-ASS burn-in, concat/mux, three presets, cancellation and signed downloads. Actual
-FFmpeg smoke test verifies 180 contiguous frames / six seconds, A/V start alignment,
-and Unicode/hostile caption handling. Real queued integration confirms that editing
-the second clip reuses the first segment and re-renders only the changed segment;
-cancel remains canceled and cannot download. Render-graph coverage >99% lines and
-95% branches. Phase 5 agent implementation is next.
+Phases 0–5 core gates passed locally. Phase 6's full offline scripted demo passed: forced upload failure/retry, draft plan/diff, reject B-roll action, accept three independent Shorts, commit main action, one-step undo/redo, and download the main MP4 plus three vertical MP4s. Real-model creative quality is not verified. Phase 7 includes actual three-hour ingest, process scaling and latency reports, tracing, diagnostics, security/dependency checks and updated CI. Its remaining limitations are itemized in KNOWN_GAPS.md.
 
-Phase 3 core acceptance now passes locally: real manual-edit Playwright test
-(upload, insert, split, undo/redo, named restore, proxy playback) and the production
-Comlink worker benchmark both pass. 500/2,000 mixed ops took about 7.3/10.3 ms in
-the measured run, with no observed main-thread long tasks during those intervals.
-See BENCHMARKS.md for dataset/hardware/scope. Phase 4 rendering is next.
+## Latest checks
 
-Phase 0 and Phase 1 pass local acceptance checks. Phase 2's core acceptance checks
-now pass: resumable/checksummed uploads, actual FFmpeg indexing, visible media and
-transcript panels, private proxy playback, and working local faster-whisper.
-Phase 3 (manual timeline editor) is next. The product is not finished: render,
-agent, creative tools and hardening remain unimplemented. See KNOWN_GAPS.md.
-No remote CI execution has been claimed; no Git remote is configured.
+- Doctor passes Node, Docker engine, FFmpeg, ffprobe, Python, Mongo, Redis, storage and Qdrant.
+- 65 unit/property/eval tests pass; measured line coverage 87.1% overall, 99.24% timeline-engine and 95.41% render-graph.
+- 12 real/golden render tests pass, including rotated phone metadata, still images, VFR, 44.1 kHz audio, silent output, Unicode captions, contiguous frames and A/V streams/duration.
+- Six real persistence/security integration tests, six real asynchronous agent integration tests and three upload/vision/render integration tests pass.
+- The 18-prompt offline evaluation suite passes. Real-provider quality is not inferred from this.
+- Runtime dependency audit reports no known vulnerabilities after the tracing package patch.
+- Both final browser workflows pass: manual editing and the complete creative demo, including actual playback in every saved Short and four MP4 downloads.
 
-- [x] Phase 0: local foundations and diagnostics
-- [x] Phase 1: complete operation engine and transactional persistence
-- [x] Phase 2: upload/indexing core acceptance (documented limitations remain)
-- [x] Phase 3: manual editing core, playback, worker benchmark and E2E
-- [x] Phase 4: export core and local acceptance tests
-- [x] Phase 5: transcript-driven draft/commit core and offline evals
-- [ ] Phase 6: multimodal tools
-- [ ] Phase 7: hardening and measured benchmarks
+## Start / demo
 
-## Run
-
-Install Node >=22.12, pnpm 11.25.0, Docker Desktop Linux containers, Python 3.12,
-and FFmpeg/ffprobe. Start Docker Desktop. From the repository root:
-
-```sh
-pnpm install
+```powershell
+pnpm.cmd install
 docker compose up -d
-pnpm run doctor
-pnpm dev
+pnpm.cmd run doctor
+pnpm.cmd dev
 ```
 
-Open http://localhost:5173. Create a local account (password >=12 characters), create
-a project and upload video/audio/image media. Select an asset for proxy playback
-and transcript inspection. Selecting the same file after interruption resumes its
-missing parts; browser IndexedDB stores upload IDs and fingerprints.
-Mongo uses port 27018; port 27017 belongs to another host service. MinIO builds from
-pinned upstream source on first startup. Do not reset Docker data or alter unrelated
-services. Global pnpm is installed; pnpm.cmd works around PowerShell script policy.
+Open http://localhost:5173. In a second terminal run pnpm.cmd seed. Sign in with demo@cutline.local / cutline-demo-local and open the synthetic creative demo. Upload your own recording for real media; enable ASR_PROVIDER=faster-whisper in .env for actual speech recognition. See README.md and .env.example.
 
-Default ASR/vision providers are explicitly labeled mocks. Mock ASR returns no
-invented speech. For actual CPU transcription, install requirements in a Python
-3.12 .venv and set ASR_PROVIDER=faster-whisper in .env; pnpm dev detects .venv.
-ASR_MODEL defaults to tiny and downloads weights once. Restart pnpm dev after env
-changes. Local Whisper was verified on generated speech with actual word timestamps.
+## Verify
 
-## Verified on 2026-10-25 (Asia/Calcutta)
+```text
+pnpm lint
+pnpm typecheck
+pnpm format:check
+pnpm test:coverage
+pnpm build
+pnpm test:integration
+pnpm test:agent
+pnpm test:media
+pnpm test:render
+pnpm eval
+pnpm test:e2e
+pnpm audit --prod --audit-level moderate
+```
 
-Phase 0: doctor passes Node/Docker/FFmpeg/ffprobe/Python/Mongo/Redis/storage/Qdrant.
-Web/API startup and generated H.264/AAC fixtures verified. Phase 1: 23 unit/property
-tests and six real Mongo HTTP integration tests pass; engine coverage >99% lines,
+Run dev workers and seed before the creative browser test. Test cleanup drops only uniquely named test databases and isolated queue prefixes. It never drops the user database. Benchmarks use separate databases/processes and preserve actual measurements in docs/BENCHMARKS.md.
 
-> 95% branches. Includes 409 conflicts, exact undo/redo, named restores, snapshot
-> replay, Argon2 sessions, CSRF, and owner isolation.
-> Phase 2: real MinIO rejects corrupted parts, retains a completed part across API
-> restart, rejects premature completion, and finishes an actual FFmpeg stage DAG.
-> Proxy signed download works; scene boundary is detected. Browser account/project/
-> upload screens were exercised with synthetic test data. Local faster-whisper
-> recognized generated speech. Lint/typecheck/web build and persistence regressions
-> pass. Full screenshot/preview QA and additional coverage checks are in progress.
+## Local Docker recovery on 2026-10-26
 
-## Test commands
+Docker Desktop initially failed on inaccessible Windows AF_UNIX runtime endpoints. Its run directory and the verified single-empty-socket docker-secrets-engine directory were renamed to dated backups; settings-store.json was backed up and optional EnableDockerAI set false. No Docker data VHDX, images, containers, volumes or media were reset. The user reopened Docker Desktop; Compose and doctor then passed. Backups remain outside the project and should not be deleted by project cleanup.
 
-- pnpm lint; pnpm typecheck; pnpm format:check; pnpm test:coverage; pnpm build
-- pnpm test:integration (real Mongo replica set; isolated test database)
-- pnpm fixtures; pnpm test:media (real Mongo/Redis/MinIO/Qdrant/FFmpeg)
-- pnpm run doctor; docker compose config --quiet
-- pnpm audit --prod --audit-level high
+## Remaining acceptance
 
-Integration cleanup drops only uniquely named test databases, never cutline or
-unrelated host databases. Media tests use a unique Redis queue prefix.
-
-## Next work
-
-Complete current checks and commit Phase 2. Then implement the manual editor using
-the existing engine in a Web Worker and all editing/history endpoints. Keep gates
-honest; original specification is in SPECIFICATION.txt. Each source TODO must have
-a KNOWN_GAPS entry. Use conventional commits and update this file after each phase.
+Use KNOWN_GAPS.md as the authoritative incomplete list. Do not claim the original full specification, real-provider creative acceptance, production capacity or remote CI is complete. Architecture and API docs describe implemented behavior, and the specification remains preserved in SPECIFICATION.txt.
