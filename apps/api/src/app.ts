@@ -10,6 +10,7 @@ import {
 import { healthSchema, type ServiceStatus } from '@cutline/schema';
 import { configSchema, type Config } from './config';
 import { checkDependencies } from './readiness';
+import { allowedWebOrigins } from './origin';
 import { registerProjects } from './projects';
 import type { TimelineStore } from './persistence';
 
@@ -37,7 +38,10 @@ export async function buildApp(
     );
     spans.set(request, span);
   });
-  await app.register(cors, { origin: config.WEB_ORIGIN, credentials: true });
+  await app.register(cors, {
+    origin: allowedWebOrigins(config.WEB_ORIGIN),
+    credentials: true,
+  });
   await app.register(helmet);
   // The editor polls ingest, agent, and export state concurrently. Keep a bounded
   // general limit above that normal traffic; auth/agent routes have tighter caps.

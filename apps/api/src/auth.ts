@@ -4,6 +4,7 @@ import cookie from '@fastify/cookie';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiError, type TimelineStore } from './persistence';
+import { isWebOrigin } from './origin';
 
 interface User {
   _id: string;
@@ -49,7 +50,10 @@ export async function registerAuth(
   const owner = async (request: FastifyRequest) => {
     const session = await sessionFor(request);
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
-      if (request.headers.origin && request.headers.origin !== origin)
+      if (
+        request.headers.origin &&
+        !isWebOrigin(request.headers.origin, origin)
+      )
         throw new ApiError(403, 'Origin not allowed');
       if (request.headers['x-csrf-token'] !== session.csrf)
         throw new ApiError(403, 'CSRF token required');
@@ -61,7 +65,10 @@ export async function registerAuth(
       `/auth/${action}`,
       { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
       async (request, reply) => {
-        if (request.headers.origin && request.headers.origin !== origin)
+        if (
+          request.headers.origin &&
+          !isWebOrigin(request.headers.origin, origin)
+        )
           throw new ApiError(403, 'Origin not allowed');
         if (!request.headers['content-type']?.startsWith('application/json'))
           throw new ApiError(415, 'JSON required');

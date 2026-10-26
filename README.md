@@ -74,6 +74,7 @@ Mongo uses host port **27018**. API listens on 4000, web on 5173. MinIO server/c
 
 - Docker named-pipe error: start Docker Desktop and use Linux containers, then rerun Compose.
 - `pnpm` missing or PowerShell policy error: install with `npm.cmd install --global pnpm@11.25.0`, reopen the terminal, and use `pnpm.cmd`.
+- Origin not allowed: open http://localhost:5173. The two loopback hostnames are accepted on the configured port. Vite uses strictPort so a second dev server reports the occupied port instead of silently switching to 5174. Stop the duplicate terminal with Ctrl+C; use the existing server or restart pnpm dev.
 - Services unavailable: inspect `docker compose logs mongo-init minio-init`; wait for bootstrap, then rerun doctor.
 - Empty transcript: default mock ASR does not invent speech. Configure local Whisper for real recordings.
 - Short creation needs at least 45 seconds for three non-overlapping 15-second windows. Wait for source indexing to finish before saving Shorts.

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { EVENT_CHANNEL, redisConnection } from '@cutline/queue';
 import { eventSchema } from '@cutline/schema';
 import type { TimelineStore } from './persistence';
+import { isWebOrigin } from './origin';
 export async function registerEvents(
   app: FastifyInstance,
   store: TimelineStore,
@@ -16,7 +17,10 @@ export async function registerEvents(
     socket.on('error', (error) => request.log.error(error));
     socket.on('close', () => connection.disconnect());
     void (async () => {
-      if (request.headers.origin && request.headers.origin !== origin)
+      if (
+        request.headers.origin &&
+        !isWebOrigin(request.headers.origin, origin)
+      )
         throw new Error('Origin not allowed');
       const user = await owner(request),
         { id } = z.object({ id: z.string().uuid() }).parse(request.params);
