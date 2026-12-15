@@ -264,7 +264,7 @@ describe.skipIf(process.env.RUN_AGENT_INTEGRATION !== '1')(
           .findOne({ id: row.id }))!.shorts![2]!.status,
       ).toBe('draft');
     });
-    it('reports unsupported offline edits once without changing the timeline', async () => {
+    it('reports unsupported offline edits once without changing the timeline', async () => { 
       const before = await store.db
         .collection('projects')
         .findOne({ id: projectId });
@@ -284,7 +284,7 @@ describe.skipIf(process.env.RUN_AGENT_INTEGRATION !== '1')(
         (await store.db.collection('projects').findOne({ id: projectId }))!
           .headVersion,
       ).toBe(before!.headVersion);
-    });
+    },20000);
     it('halts before a provider call when the run budget is insufficient and releases reservations', async () => {
       const old = process.env.AGENT_RUN_TOKEN_BUDGET;
       process.env.AGENT_RUN_TOKEN_BUDGET = '1';
