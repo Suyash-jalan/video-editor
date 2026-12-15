@@ -100,7 +100,7 @@ try {
       storageKey: sourceKey,
       durationTicks: 0,
       hasAudio: false,
-      status: 'ingesting',
+      status: 'processing',
       source: 'generated',
       checksum: createHash('sha256').update(bytes).digest('hex'),
       meta: { name: 'Three-hour synthetic TTS benchmark' },

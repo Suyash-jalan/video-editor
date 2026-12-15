@@ -221,7 +221,7 @@ export async function executeStage(
         : {
             assetId: asset.id,
             projectId: asset.projectId,
-            provider: 'mock',
+            provider: 'none',
             words: [],
             language: 'und',
             note: 'Source contains no audio',

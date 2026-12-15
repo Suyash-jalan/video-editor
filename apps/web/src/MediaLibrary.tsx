@@ -97,12 +97,41 @@ export function MediaLibrary({
           <small>
             {asset.status} ·{' '}
             {Object.entries(
-              (asset.meta.stages ?? {}) as Record<string, { status: string }>,
+              (asset.meta.stages ?? {}) as Record<
+                string,
+                { status: string; error?: string }
+              >,
             )
               .filter(([, s]) => s.status === 'running')
               .map(([name]) => name)
               .join(', ')}
           </small>
+          {asset.warnings?.map((warning) => (
+            <div className="asset-warning" role="status" key={warning.stage}>
+              <small className="error">
+                {warning.stage}: {warning.message}
+              </small>
+              <button
+                className="secondary"
+                disabled={busy}
+                title={
+                  warning.retryable
+                    ? 'Retry this analysis stage'
+                    : 'Check provider credentials, then retry'
+                }
+                onClick={() =>
+                  void api(
+                    `/assets/${asset.id}/stages/${warning.stage}/retry`,
+                    'POST',
+                  )
+                    .then(refresh)
+                    .catch((e) => setError(String(e)))
+                }
+              >
+                Retry {warning.stage}
+              </button>
+            </div>
+          ))}
           {asset.license && (
             <small>
               License: {asset.license.name} · {asset.license.attribution}
@@ -140,6 +169,18 @@ export function MediaLibrary({
             >
               Scenes
             </button>
+            {['ready', 'failed'].includes(asset.status) && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  void api(`/assets/${asset.id}/reanalyze`, 'POST')
+                    .then(refresh)
+                    .catch((e) => setError(String(e)))
+                }
+              >
+                Reanalyze with current AI
+              </button>
+            )}
             {asset.status === 'failed' && (
               <button
                 className="secondary"

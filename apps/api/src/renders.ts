@@ -7,6 +7,7 @@ import { Storage } from '@cutline/storage';
 import { renderFlow, traced, type RenderJob } from '@cutline/queue';
 import { ApiError, type TimelineStore } from './persistence';
 import type { AgentRow } from './agent-types';
+import { changedDraftRange } from './draft-range';
 export interface RenderRow {
   _id: string;
   id: string;
@@ -107,7 +108,8 @@ export async function registerRenders(
         })) >= 2
       )
         throw new ApiError(429, 'At most two active renders are allowed');
-      let { timeline } = await store.load(user, id, input.seq);
+      let { timeline } = await store.load(user, id, input.seq),
+        range = input.range;
       if (input.draftRunId) {
         if (input.preset !== 'draft-540p')
           throw new ApiError(422, 'Draft previews use the draft-540p preset');
@@ -123,6 +125,11 @@ export async function registerRenders(
             'Draft is unavailable or its base version changed',
           );
         timeline = run.draft;
+        if (!range && run.diff) {
+          const base = (await store.load(user, id, input.seq)).timeline,
+            changed = changedDraftRange(base, timeline, run.diff);
+          if (changed) range = changed;
+        }
       }
       const assets = await store.db
         .collection<Asset>('assets')
@@ -130,7 +137,7 @@ export async function registerRenders(
         .toArray();
       let plan: RenderPlan;
       try {
-        plan = compile(timeline, assets, input.preset, input.range);
+        plan = compile(timeline, assets, input.preset, range);
       } catch (error) {
         throw new ApiError(
           422,

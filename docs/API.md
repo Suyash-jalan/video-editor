@@ -18,12 +18,13 @@ API base: http://127.0.0.1:4000. The web development proxy exposes the same rout
 - GET /uploads/:id: persisted state plus storage-confirmed parts.
 - POST /uploads/:id/parts/:n/url: {checksum}, a base64 SHA-256 digest.
 - POST /uploads/:id/complete; DELETE /uploads/:id aborts.
-- GET /projects/:id/assets; GET /assets/:id.
+- GET /projects/:id/assets; GET /assets/:id. Asset payloads include derived `capabilities` and structured `warnings` describing failed optional stages.
 - GET /assets/:id/proxy-url: private signed URL, or 409 if unavailable.
 - GET /assets/:id/derived-urls: optional waveform and thumbnail signed URLs.
 - GET /assets/:id/transcript; GET /assets/:id/scenes.
 - GET /assets/:id/search?q=...: bounded word matches.
 - POST /assets/:id/retry: retries failed indexing jobs.
+- POST /assets/:id/stages/:stage/retry: retries a specific failed stage. Required probe/proxy/audio failures keep the asset failed; optional analysis failures appear as warnings and do not prevent editing once required stages finish. Per-stage status includes pending/running/done/failed/skipped.
 - GET /projects/:id/events upgrades to an authenticated WebSocket. It sends a current snapshot on subscription and typed ingest/render/agent/operation events. Clients reconnect and reconcile with current state.
 
 Original upload defaults: 20 GB per file, 4 concurrent uploads and 100 GB retained original quota per owner. Failed, expired and interrupted uploads retain recoverable state until maintenance cleanup. Unknown/unlicensed library media is excluded from automatic B-roll/music selection.
@@ -33,13 +34,14 @@ Original upload defaults: 20 GB per file, 4 concurrent uploads and 100 GB retain
 - POST /projects/:id/agent/runs: {prompt,options?}. Options: draftRunId, referenceAssetId, excludedActions. Returns 202 {runId,status}.
 - GET /projects/:id/agent/runs; GET /agent/runs/:id.
 - POST /agent/runs/:id/commit, /reject, /cancel.
+- POST /agent/runs/:id/operations/reject: `{index}` rejects one proposed operation and revalidates the rest; operations that depend on a rejected operation are rejected automatically.
 - POST /agent/runs/:id/shorts/:shortId/commit or /reject. Each accepted Short becomes a separate project; commit is idempotent. Rejected Shorts cannot later be committed. Committed edits are reversed through project history.
 
 Runs include plan, status, usage, warnings, events, operations, a draft and diff when ready, plus optional Shorts, highlights and a reference profile. A reference is analyzed as data and cannot appear in output. All operations use the same engine and persistence validation as manual edits. The offline provider is labeled mock. Compatible providers require explicit model, endpoint and token prices. Costs from missing usage metadata are conservatively estimated and marked.
 
 ## Export and diagnostics
 
-- POST /projects/:id/renders: {preset,seq,range?,draftRunId?}. Presets: youtube-1080p, shorts-1080x1920, draft-540p. Range uses startTicks/endTicks. A draftRunId must belong to this owner/project at the requested base sequence and uses draft-540p only.
+- POST /projects/:id/renders: {preset,seq,range?,draftRunId?}. Presets: youtube-1080p, shorts-1080x1920, draft-540p. Range uses startTicks/endTicks. A draftRunId must belong to this owner/project at the requested base sequence and uses draft-540p only. If a draft range is omitted, the API derives a changed range with a two-second margin and clamps it to project duration.
 - GET /projects/:id/renders; GET /renders/:id.
 - POST /renders/:id/cancel; GET /renders/:id/download-url after completion.
 - GET /projects/:id/export-notes?seq=N: SRT, VTT, source/license notes and preview limitations. Asset notes cap at 1000 with an explicit truncated flag.

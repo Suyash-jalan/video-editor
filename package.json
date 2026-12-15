@@ -22,6 +22,7 @@
     "test:agent": "tsx scripts/test-agent.ts",
     "eval": "tsx scripts/eval.ts",
     "eval:live": "tsx scripts/eval.ts --live",
+    "eval:failures": "pnpm --filter @cutline/api exec tsx src/eval-failures.ts",
     "test:e2e": "playwright test",
     "bench:timeline": "tsx scripts/bench/timeline.ts",
     "bench:render": "tsx scripts/bench/render.ts",

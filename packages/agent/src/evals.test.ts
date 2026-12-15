@@ -13,6 +13,20 @@ import {
   TPS,
 } from './tools';
 describe('offline planner evaluations', () => {
+  it('explains unsupported effects without inventing an edit or exposing schema errors', () => {
+    const unsupported = offlineDecision(
+      'add the backgroud effect in this video along with colours',
+    );
+    expect(unsupported.actions).toEqual(['unsupported']);
+    expect(unsupported.commands?.[0]?.intent).toBe('unsupported');
+    expect(() => propose(evaluationContext(), unsupported)).toThrow(
+      'unsupported by the available tools',
+    );
+    expect(offlineDecision('make it amazing').commands?.[0]?.intent).toBe(
+      'clarify',
+    );
+    expect(offlineDecision('Clean audio').actions).toEqual(['audio_cleanup']);
+  });
   for (const prompt of evalPrompts)
     it(prompt, async () => {
       const context = evaluationContext(),
@@ -84,12 +98,12 @@ describe('offline planner evaluations', () => {
     expect(result.draft.tracks).toHaveLength(1);
     expect(result.draft.clips.length).toBeGreaterThan(0);
   });
-  it('handles empty transcripts and bounds captions to source clips', () => {
+  it('refuses caption commands when transcript words are unavailable', () => {
     const context = evaluationContext();
     context.transcripts = [];
-    expect(
-      propose(context, offlineDecision('Add captions')).warnings.length,
-    ).toBeGreaterThan(0);
+    expect(() => propose(context, offlineDecision('Add captions'))).toThrow(
+      'completed timestamped transcript',
+    );
     expect(captionsFor({ ...context.timeline, tracks: [] }, [])).toEqual([]);
   });
 });

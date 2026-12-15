@@ -9,6 +9,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1156.0",
     "@cutline/observability": "workspace:*",
+    "@cutline/agent": "workspace:*",
     "@cutline/queue": "workspace:*",
     "@cutline/render-graph": "workspace:*",
     "@cutline/schema": "workspace:*",

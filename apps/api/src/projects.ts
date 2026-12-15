@@ -103,7 +103,7 @@ export async function registerProjects(
     if (
       await store.db
         .collection('assets')
-        .countDocuments({ projectId: id, status: 'ingesting' })
+        .countDocuments({ projectId: id, status: 'processing' })
     )
       throw new ApiError(
         409,

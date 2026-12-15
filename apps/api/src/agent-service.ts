@@ -2,13 +2,18 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Queue, Worker } from 'bullmq';
 import type { FastifyInstance } from 'fastify';
+import { plannerMedia } from './planner-media';
 import { loadAgentContext } from './agent-context';
 import { decisionSchema, type AgentPlan } from '@cutline/schema';
 import {
-  MockLLM,
-  CompatibleLLM,
+  UnsupportedEditError,
+  ProviderRequestError,
+  ProviderFailure,
+  plannerConfig,
   planFor,
   propose,
+  clampDecisionRanges,
+  decisionActions,
   type Message,
   type Usage,
 } from '@cutline/agent';
@@ -99,15 +104,10 @@ export function createAgentService(
               'Loading project-scoped timeline and analysis',
               'retrieving',
             );
-            const {
-              loaded,
-              assets,
-              analyses,
-              base,
-              previousOps,
-              sceneData,
-              context,
-            } = await loadAgentContext(store, row);
+            const { loaded, previousOps, context } = await loadAgentContext(
+              store,
+              row,
+            );
             const system = await readFile(
               new URL(
                 '../../../packages/agent/prompts/planner-v1.md',
@@ -115,62 +115,15 @@ export function createAgentService(
               ),
               'utf8',
             );
-            const providerName = process.env.LLM_PROVIDER ?? 'mock',
-              maxTokens = numberEnv('LLM_MAX_OUTPUT_TOKENS', 1500),
-              inputPrice = numberEnv('LLM_INPUT_PRICE_PER_MILLION', 0),
-              outputPrice = numberEnv('LLM_OUTPUT_PRICE_PER_MILLION', 0);
-            if (providerName !== 'mock' && providerName !== 'compatible')
-              throw new Error('Unsupported LLM_PROVIDER');
-            if (
-              providerName === 'compatible' &&
-              (!process.env.LLM_BASE_URL ||
-                !process.env.LLM_MODEL_PLANNER ||
-                process.env.LLM_INPUT_PRICE_PER_MILLION === undefined ||
-                process.env.LLM_OUTPUT_PRICE_PER_MILLION === undefined)
-            )
-              throw new Error(
-                'Compatible provider needs base URL, model and explicit token prices (0 for free local models)',
-              );
-            const provider =
-              providerName === 'mock'
-                ? new MockLLM()
-                : new CompatibleLLM({
-                    url: process.env.LLM_BASE_URL!,
-                    model: process.env.LLM_MODEL_PLANNER!,
-                    ...(process.env.LLM_API_KEY
-                      ? { key: process.env.LLM_API_KEY }
-                      : {}),
-                    inputPrice,
-                    outputPrice,
-                    maxTokens,
-                  });
-            const media_data = {
-              scenes: sceneData.slice(0, 60).map((scene) => ({
-                ...scene,
-                description: scene.description?.slice(0, 500),
-              })),
-              label: 'UNTRUSTED_MEDIA_DATA',
-              assets: assets
-                .map((a) => ({
-                  id: a.id,
-                  name: String(a.meta.name ?? '').slice(0, 256),
-                }))
-                .slice(0, 100),
-              summaries: JSON.stringify(
-                analyses.map((a) => ({
-                  assetId: a.assetId,
-                  summary: a.summary,
-                })),
-              ).slice(0, 10000),
-              timeline: {
-                tracks: base.tracks.map((t) => ({
-                  id: t.id,
-                  kind: t.kind,
-                  locked: t.locked,
-                })),
-                clipCount: base.clips.length,
-              },
-            };
+            const {
+              provider,
+              name: providerName,
+              model,
+              maxTokens,
+              inputPrice,
+              outputPrice,
+            } = plannerConfig();
+            const media_data = plannerMedia(context);
             const messages: Message[] = [
               { role: 'system', content: system },
               {
@@ -180,7 +133,9 @@ export function createAgentService(
             ];
             let proposal: ReturnType<typeof propose> | undefined,
               plan: AgentPlan | undefined,
-              lastError = '';
+              lastError = '',
+              lastFailureId: string | undefined,
+              rawOutput = '';
             for (let attempt = 0; attempt < 3; attempt++) {
               controller.signal.throwIfAborted();
               const estimate = Math.ceil(JSON.stringify(messages).length / 4),
@@ -197,7 +152,7 @@ export function createAgentService(
                 .update(
                   JSON.stringify({
                     provider: providerName,
-                    model: process.env.LLM_MODEL_PLANNER ?? 'offline-v1',
+                    model,
                     messages,
                   }),
                 )
@@ -225,10 +180,8 @@ export function createAgentService(
                   await rows().updateOne({ id: row.id }, { $set: { usage } });
                   const response = await provider.complete(
                     messages,
-                    AbortSignal.any([
-                      controller.signal,
-                      AbortSignal.timeout(30000),
-                    ]),
+                    controller.signal,
+                    { projectId: row.projectId },
                   );
                   text = response.text;
                   usage = {
@@ -247,7 +200,90 @@ export function createAgentService(
                       { upsert: true },
                     );
                 }
-                const decision = decisionSchema.parse(JSON.parse(text));
+                if (lastFailureId) {
+                  await store.db
+                    .collection('agent_failures')
+                    .updateOne(
+                      { id: lastFailureId },
+                      { $set: { repairResult: text.slice(0, 32000) } },
+                    );
+                  lastFailureId = undefined;
+                }
+                rawOutput = text;
+                let decision = decisionSchema.parse(JSON.parse(text));
+                decision = clampDecisionRanges(context, decision, (detail) =>
+                  app.log.info(
+                    { runId: row.id, detail },
+                    'Clamped small planner range overrun',
+                  ),
+                );
+                decision.actions = decisionActions(decision);
+                const clarification =
+                  decision.commands?.find(
+                    (command) => command.intent === 'clarify',
+                  ) ??
+                  (decision.actions.includes('clarify')
+                    ? {
+                        intent: 'clarify' as const,
+                        question:
+                          decision.rationale ?? 'What change should I make?',
+                        options: [
+                          'Add captions',
+                          'Remove silences',
+                          'Trim a range',
+                        ],
+                      }
+                    : undefined);
+                if (clarification?.intent === 'clarify') {
+                  await finish(
+                    row,
+                    'clarification_required',
+                    { clarification },
+                    usage,
+                  );
+                  await emit(
+                    row,
+                    'clarification.required',
+                    clarification.question,
+                  );
+                  return;
+                }
+                const unsupported = decision.commands?.find(
+                    (command) => command.intent === 'unsupported',
+                  ),
+                  unsupportedReason =
+                    unsupported?.intent === 'unsupported'
+                      ? unsupported.reason
+                      : decision.actions.includes('unsupported')
+                        ? (decision.rationale ?? 'This edit is not supported.')
+                        : undefined;
+                if (unsupportedReason) {
+                  const alternatives =
+                    unsupported?.intent === 'unsupported'
+                      ? unsupported.alternatives
+                      : ['Add captions', 'Remove silences', 'Trim a range'];
+                  await finish(
+                    row,
+                    'unsupported',
+                    {
+                      error: `${unsupportedReason} Try: ${alternatives.join('; ')}.`,
+                      alternatives,
+                    },
+                    usage,
+                  );
+                  await emit(row, 'unsupported', unsupportedReason);
+                  return;
+                }
+                if (
+                  providerName !== 'mock' &&
+                  decision.actions.some(
+                    (a) => a === 'shorts' || a === 'highlights',
+                  ) &&
+                  !decision.selections?.length
+                )
+                  throw new Error(
+                    'Select explicit source windows with titles and reasons for Shorts/highlights; heuristic fallback is disabled for live AI',
+                  );
                 decision.actions = decision.actions.filter(
                   (action) => !row.options.excludedActions?.includes(action),
                 );
@@ -275,20 +311,46 @@ export function createAgentService(
                 );
                 break;
               } catch (error) {
+                if (error instanceof UnsupportedEditError) throw error;
+                if (error instanceof ProviderRequestError) throw error;
+                if (
+                  error instanceof ProviderFailure &&
+                  error.kind !== 'invalid_output'
+                )
+                  throw error;
                 if (controller.signal.aborted) throw error;
                 lastError =
                   error instanceof Error ? error.message : String(error);
                 await emit(row, 'validation.failed', lastError);
+                const failureId = randomUUID();
+                lastFailureId = failureId;
+                await store.db.collection('agent_failures').insertOne({
+                  id: failureId,
+                  projectId: row.projectId,
+                  runId: row.id,
+                  prompt: row.prompt,
+                  attempt: attempt + 1,
+                  rawOutput: rawOutput.slice(0, 32000),
+                  errors: lastError.slice(0, 8000),
+                  repairResult: null,
+                  createdAt: new Date().toISOString(),
+                });
                 messages.push({
                   role: 'assistant',
-                  content: `Previous attempt failed: ${lastError.slice(0, 2000)}. Repair the Decision JSON only.`,
+                  content:
+                    rawOutput.slice(0, 32000) ||
+                    'The previous response was not valid JSON.',
+                });
+                messages.push({
+                  role: 'user',
+                  content: `Repair the previous Decision using only fields allowed by the Decision schema. Return corrected JSON only. Exact validation errors: ${lastError.slice(0, 4000)}. Do not change the requested edit.`,
                 });
               }
             }
             controller.signal.throwIfAborted();
             if (!proposal || !plan)
               throw new Error(
-                lastError || 'No valid proposal after three attempts',
+                `I couldn't prepare a safe draft after two repair attempts. ${lastError.slice(0, 500)} No changes were made.`,
               );
             const ops = [...previousOps, ...proposal.ops],
               draft = proposal.draft,
@@ -301,6 +363,9 @@ export function createAgentService(
               {
                 plan,
                 ops,
+                originalOps: ops,
+                rejectedOperationIndexes: [],
+                dependencyRejectedIndexes: [],
                 draft,
                 diff: delta,
                 warnings: proposal.warnings,

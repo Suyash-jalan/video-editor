@@ -264,6 +264,27 @@ describe.skipIf(process.env.RUN_AGENT_INTEGRATION !== '1')(
           .findOne({ id: row.id }))!.shorts![2]!.status,
       ).toBe('draft');
     });
+    it('reports unsupported offline edits once without changing the timeline', async () => {
+      const before = await store.db
+        .collection('projects')
+        .findOne({ id: projectId });
+      const row = await wait(
+        await start(
+          'add the backgroud effect in this video along with colours',
+        ),
+        'failed',
+      );
+      expect(row.error).toContain('Background effects');
+      expect(row.error).not.toContain('too_small');
+      expect(
+        row.events.filter((event) => event.type === 'planning'),
+      ).toHaveLength(1);
+      expect(row.reservedTokens).toBe(0);
+      expect(
+        (await store.db.collection('projects').findOne({ id: projectId }))!
+          .headVersion,
+      ).toBe(before!.headVersion);
+    });
     it('halts before a provider call when the run budget is insufficient and releases reservations', async () => {
       const old = process.env.AGENT_RUN_TOKEN_BUDGET;
       process.env.AGENT_RUN_TOKEN_BUDGET = '1';

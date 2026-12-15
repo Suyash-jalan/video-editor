@@ -21,6 +21,7 @@ interface Props {
   draftDiff?:
     | { added: string[]; removed: string[]; moved: string[]; trimmed: string[] }
     | undefined;
+  baseTimeline?: Timeline | undefined;
 }
 export function TimelineView({
   timeline,
@@ -34,6 +35,7 @@ export function TimelineView({
   busy,
   zoom,
   draftDiff,
+  baseTimeline,
 }: Props) {
   const [scroll, setScroll] = useState(0),
     [width, setWidth] = useState(1200);
@@ -270,6 +272,36 @@ export function TimelineView({
                         {ticksToSeconds(clip.outTicks).toFixed(2)} ·{' '}
                         {clip.speed}×
                       </small>
+                    </div>
+                  ))}
+                {baseTimeline?.clips
+                  .filter(
+                    (clip) =>
+                      clip.trackId === track.id &&
+                      draftDiff?.removed.includes(clip.id) &&
+                      ticksToSeconds(clipEnd(clip, baseTimeline.settings.fps)) *
+                        zoom >
+                        scroll - 160 &&
+                      ticksToSeconds(clip.startTicks) * zoom < scroll + width,
+                  )
+                  .map((clip) => (
+                    <div
+                      className="timeline-clip draft-removed"
+                      role="img"
+                      aria-label={`Removed clip ${clip.id} ghost`}
+                      key={`removed-${clip.id}`}
+                      style={{
+                        left: 160 + ticksToSeconds(clip.startTicks) * zoom,
+                        width: Math.max(
+                          4,
+                          ticksToSeconds(
+                            clipEnd(clip, baseTimeline.settings.fps) -
+                              clip.startTicks,
+                          ) * zoom,
+                        ),
+                      }}
+                    >
+                      <span>Removed · {clip.assetId.slice(0, 8)}</span>
                     </div>
                   ))}
               </div>

@@ -15,8 +15,13 @@ interface Run {
   draft?: Timeline;
   diff?: ReturnType<typeof diff>;
   warnings?: string[];
+  clarification?: { question: string; options: string[] };
+  alternatives?: string[];
   error?: string;
   ops?: unknown[];
+  originalOps?: unknown[];
+  rejectedOperationIndexes?: number[];
+  dependencyRejectedIndexes?: number[];
   baseSeq: number;
   options?: { referenceAssetId?: string; excludedActions?: string[] };
   shorts?: {
@@ -35,6 +40,24 @@ interface Run {
   reference?: Record<string, unknown>;
   events: { type: string; detail: string }[];
 }
+function readableError(message: string) {
+  try {
+    const issues: unknown = JSON.parse(message);
+    if (
+      Array.isArray(issues) &&
+      issues.some(
+        (issue) =>
+          Array.isArray(issue?.path) &&
+          issue.path[0] === 'actions' &&
+          issue.code === 'too_small',
+      )
+    )
+      return 'The model did not return a supported edit. Background effects and colour grading are not supported. Try “Clean audio” or “Remove silences”; no changes were made.';
+  } catch {
+    /* Other failures already contain readable messages. */
+  }
+  return message;
+}
 export function AgentPanel({
   projectId,
   assets,
@@ -47,15 +70,48 @@ export function AgentPanel({
   onCommitted: () => Promise<void>;
 }) {
   const [run, setRun] = useState<Run>(),
+    [prompt, setPrompt] = useState(''),
     [history, setHistory] = useState<Run[]>([]),
     [error, setError] = useState(''),
     [working, setWorking] = useState(false),
-    [compare, setCompare] = useState(true);
+    [compare, setCompare] = useState(true),
+    [draftRenderId, setDraftRenderId] = useState<string>(),
+    [draftRender, setDraftRender] = useState<{
+      status: string;
+      pct?: number;
+    }>(),
+    [ai, setAi] = useState<{
+      provider: string;
+      model?: string;
+      ready: boolean;
+      error?: string;
+    }>();
+  const canCaption = assets.some((asset) => asset.capabilities?.canCaption),
+    canRemoveSilence = assets.some(
+      (asset) => asset.capabilities?.canRemoveSilence,
+    ),
+    canEdit = assets.some((asset) => asset.capabilities?.canEdit),
+    requestedUnavailable =
+      /caption|subtitle|filler|\bum\b|\buh\b/i.test(prompt) && !canCaption
+        ? 'Captions and filler-word edits need a completed transcript.'
+        : /silence|silent|pause/i.test(prompt) && !canRemoveSilence
+          ? 'Silence removal is unavailable until audio analysis completes.'
+          : !canEdit
+            ? 'Editing becomes available after a video proxy is ready.'
+            : '';
   async function refresh() {
     setHistory(await api<Run[]>(`/projects/${projectId}/agent/runs`));
   }
   useEffect(() => {
     void refresh().catch((e) => setError(String(e)));
+    void api<{
+      provider: string;
+      model?: string;
+      ready: boolean;
+      error?: string;
+    }>('/ai/config')
+      .then(setAi)
+      .catch((e) => setError(String(e)));
   }, [projectId]);
   useEffect(() => {
     if (run?.status === 'draft_ready' && run.draft && run.diff && compare)
@@ -65,9 +121,15 @@ export function AgentPanel({
   useEffect(() => {
     if (
       !run ||
-      ['committed', 'rejected', 'failed', 'canceled', 'draft_ready'].includes(
-        run.status,
-      )
+      [
+        'committed',
+        'rejected',
+        'failed',
+        'canceled',
+        'draft_ready',
+        'clarification_required',
+        'unsupported',
+      ].includes(run.status)
     )
       return;
     const timer = setInterval(
@@ -82,26 +144,40 @@ export function AgentPanel({
     );
     return () => clearInterval(timer);
   }, [run?.id, run?.status]);
-  async function start(form: HTMLFormElement) {
+  function unavailableFor(value: string) {
+    return /caption|subtitle|filler|\bum\b|\buh\b/i.test(value) && !canCaption
+      ? 'Captions and filler-word edits need a completed transcript.'
+      : /silence|silent|pause/i.test(value) && !canRemoveSilence
+        ? 'Silence removal is unavailable until audio analysis completes.'
+        : !canEdit
+          ? 'Editing becomes available after a video proxy is ready.'
+          : '';
+  }
+  async function submitPrompt(
+    value: string,
+    options?: Record<string, unknown>,
+  ) {
+    const unavailable = unavailableFor(value);
+    if (unavailable) {
+      setError(unavailable);
+      return;
+    }
     setWorking(true);
     setError('');
+    if (draftRenderId) {
+      void api(`/renders/${draftRenderId}/cancel`, 'POST').catch(
+        () => undefined,
+      );
+      setDraftRenderId(undefined);
+      setDraftRender({ status: 'canceled (new draft started)' });
+    }
+    setPrompt(value);
     onDraft(undefined);
     try {
-      const prompt = new FormData(form).get('prompt');
       const result = await api<{ runId: string }>(
         `/projects/${projectId}/agent/runs`,
         'POST',
-        {
-          prompt,
-          options: {
-            ...(new FormData(form).get('reference')
-              ? { referenceAssetId: new FormData(form).get('reference') }
-              : {}),
-            ...(new FormData(form).has('excludeBroll')
-              ? { excludedActions: ['broll'] }
-              : {}),
-          },
-        },
+        { prompt: value, ...(options ? { options } : {}) },
       );
       setRun(await api<Run>(`/agent/runs/${result.runId}`));
       await refresh();
@@ -110,6 +186,15 @@ export function AgentPanel({
     } finally {
       setWorking(false);
     }
+  }
+  async function start(form: HTMLFormElement) {
+    const data = new FormData(form),
+      reference = data.get('reference'),
+      options = {
+        ...(reference ? { referenceAssetId: reference } : {}),
+        ...(data.has('excludeBroll') ? { excludedActions: ['broll'] } : {}),
+      };
+    await submitPrompt(String(data.get('prompt') ?? ''), options);
   }
   async function action(type: 'commit' | 'reject' | 'cancel') {
     if (!run) return;
@@ -127,6 +212,59 @@ export function AgentPanel({
       setWorking(false);
     }
   }
+  async function checkExactOutput() {
+    if (!run) return;
+    setWorking(true);
+    setError('');
+    try {
+      const result = await api<{ renderId: string }>(
+        `/projects/${projectId}/renders`,
+        'POST',
+        { seq: run.baseSeq, preset: 'draft-540p', draftRunId: run.id },
+      );
+      setDraftRenderId(result.renderId);
+      setDraftRender({ status: 'queued', pct: 0 });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setWorking(false);
+    }
+  }
+  async function rejectOperation(index: number) {
+    if (!run) return;
+    setWorking(true);
+    try {
+      await api(`/agent/runs/${run.id}/operations/reject`, 'POST', { index });
+      setRun(await api<Run>(`/agent/runs/${run.id}`));
+      await refresh();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setWorking(false);
+    }
+  }
+  useEffect(() => {
+    if (!draftRenderId) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const value = await api<{ status: string; pct: number }>(
+          `/renders/${draftRenderId}`,
+        );
+        if (active) setDraftRender(value);
+        if (active && ['done', 'failed', 'canceled'].includes(value.status))
+          setDraftRenderId(undefined);
+      } catch (e) {
+        if (active) setError(String(e));
+      }
+    };
+    void poll();
+    const timer = setInterval(() => void poll(), 750);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [draftRenderId]);
   async function shortAction(id: string, type: 'commit' | 'reject') {
     if (!run) return;
     setWorking(true);
@@ -179,6 +317,8 @@ export function AgentPanel({
         }}
       >
         <textarea
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
           name="prompt"
           aria-label="Edit instruction"
           maxLength={4000}
@@ -186,7 +326,33 @@ export function AgentPanel({
           required
           placeholder="Tighten the first 15 seconds and remove repeated takes"
         />
-        <button disabled={working}>Propose edit</button>
+        <button disabled={working || Boolean(requestedUnavailable)}>
+          Propose edit
+        </button>
+        <div className="row">
+          {['Clean audio', 'Remove silences', 'Add captions'].map((example) => {
+            const unavailable =
+              /caption/i.test(example) && !canCaption
+                ? 'Transcript indexing must finish first.'
+                : /silence/i.test(example) && !canRemoveSilence
+                  ? 'Audio silence analysis must finish first.'
+                  : !canEdit
+                    ? 'A video proxy is required.'
+                    : '';
+            return (
+              <button
+                type="button"
+                className="secondary"
+                key={example}
+                disabled={Boolean(unavailable)}
+                title={unavailable || undefined}
+                onClick={() => setPrompt(example)}
+              >
+                {example}
+              </button>
+            );
+          })}
+        </div>
         <label>
           Reference footage
           <select name="reference">
@@ -206,9 +372,18 @@ export function AgentPanel({
         </label>
       </form>
       <p className="muted">
-        Default: offline rule planner. A live model requires provider
-        configuration. Edits remain drafts until committed.
+        {ai
+          ? `AI: ${ai.provider}${ai.model ? ` / ${ai.model}` : ''}. ${ai.ready ? 'Configured.' : ai.error}`
+          : 'Checking AI configuration.'}{' '}
+        A server API key and completed media analysis are required. Edits remain
+        drafts until committed. Background replacement and colour grading are
+        unavailable. Captions require a transcript.
       </p>
+      {requestedUnavailable && (
+        <p className="notice" role="status">
+          {requestedUnavailable}
+        </p>
+      )}
       {run && (
         <article>
           <p>
@@ -225,6 +400,27 @@ export function AgentPanel({
               </ol>
             </>
           )}
+          {run.clarification && (
+            <section className="notice" aria-live="polite">
+              <p>{run.clarification.question}</p>
+              <div className="row">
+                {run.clarification.options.map((option) => (
+                  <button
+                    key={option}
+                    disabled={working}
+                    onClick={() =>
+                      void submitPrompt(`${run.prompt}\n${option}`, run.options)
+                    }
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {run.alternatives?.length ? (
+            <p className="notice">Try: {run.alternatives.join(' · ')}</p>
+          ) : null}
           {run.status === 'draft_ready' && (
             <>
               <p data-testid="draft-diff">
@@ -241,6 +437,42 @@ export function AgentPanel({
                 />{' '}
                 Show draft timeline
               </label>
+              <section
+                className="operation-review-list"
+                aria-label="Review proposed operations"
+              >
+                {run.originalOps?.map((operation, index) => {
+                  const rejected =
+                      run.rejectedOperationIndexes?.includes(index),
+                    type = String(
+                      (operation as { type?: unknown })?.type ??
+                        'timeline edit',
+                    );
+                  return (
+                    <div className="operation-review" key={index}>
+                      <span>
+                        {index + 1}. {type.replaceAll(/([A-Z])/g, ' $1')}
+                      </span>
+                      <button
+                        className="secondary"
+                        disabled={working || rejected}
+                        onClick={() => void rejectOperation(index)}
+                      >
+                        {rejected ? 'Rejected' : 'Reject operation'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </section>
+              {!!run.dependencyRejectedIndexes?.length && (
+                <p className="notice" role="status">
+                  Dependent operations were also rejected:{' '}
+                  {run.dependencyRejectedIndexes
+                    .map((index) => index + 1)
+                    .join(', ')}
+                  .
+                </p>
+              )}
               <div className="row">
                 {run.plan?.steps.some((step) => step.intent === 'broll') && (
                   <button
@@ -254,18 +486,10 @@ export function AgentPanel({
                 <button
                   className="secondary"
                   disabled={working}
-                  onClick={() => {
-                    setWorking(true);
-                    void api(`/projects/${projectId}/renders`, 'POST', {
-                      seq: run.baseSeq,
-                      preset: 'draft-540p',
-                      draftRunId: run.id,
-                    })
-                      .catch((e) => setError(String(e)))
-                      .finally(() => setWorking(false));
-                  }}
+                  title="FFmpeg output is authoritative; browser preview may differ in timing, crop, fades, and audio."
+                  onClick={() => void checkExactOutput()}
                 >
-                  Render draft preview
+                  Check exact output
                 </button>
                 <button
                   disabled={working || !run.ops?.length}
@@ -281,6 +505,14 @@ export function AgentPanel({
                   Reject draft
                 </button>
               </div>
+              {draftRender && (
+                <p className="notice" role="status">
+                  Draft render: {draftRender.status}
+                  {draftRender.pct === undefined
+                    ? ''
+                    : ` · ${draftRender.pct}%`}
+                </p>
+              )}
             </>
           )}
           {![
@@ -342,7 +574,7 @@ export function AgentPanel({
               <pre>{JSON.stringify(run.reference, null, 2)}</pre>
             </details>
           )}
-          {run.error && <p className="error">{run.error}</p>}
+          {run.error && <p className="error">{readableError(run.error)}</p>}
           <details>
             <summary>Events</summary>
             {run.events.map((event, i) => (

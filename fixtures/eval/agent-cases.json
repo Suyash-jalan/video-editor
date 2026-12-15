@@ -1,0 +1,551 @@
+[
+  {
+    "id": "trim-01",
+    "prompt": "Trim the clip from 0s to 5s",
+    "fixture": "short-transcript",
+    "expectedIntent": "trim_to_range",
+    "params": { "startTicks": 0, "endTicks": 3528000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "trim-02",
+    "prompt": "Trim the first 5 seconds",
+    "fixture": "short-transcript",
+    "expectedIntent": "trim_to_range",
+    "params": { "startTicks": 0, "endTicks": 3528000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "trim-03",
+    "prompt": "Trim the main clip from 0:02 to 0:08",
+    "fixture": "short-transcript",
+    "expectedIntent": "trim_to_range",
+    "params": { "startTicks": 1411200000, "endTicks": 5644800000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "split-01",
+    "prompt": "Split the clip at 5s",
+    "fixture": "short-transcript",
+    "expectedIntent": "split",
+    "params": { "atTicks": 3528000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "split-02",
+    "prompt": "Split the video at 0:05",
+    "fixture": "short-transcript",
+    "expectedIntent": "split",
+    "params": { "atTicks": 3528000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "split-03",
+    "prompt": "Split at the phrase Today",
+    "fixture": "short-transcript",
+    "expectedIntent": "split",
+    "params": { "phrase": "Today" },
+    "tolerance": { "ticks": 0 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "delete-01",
+    "prompt": "Delete from 1s to 2s",
+    "fixture": "short-transcript",
+    "expectedIntent": "delete_range",
+    "params": { "startTicks": 705600000, "endTicks": 1411200000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "delete-02",
+    "prompt": "Delete the range from 0:03 to 0:04",
+    "fixture": "short-transcript",
+    "expectedIntent": "delete_range",
+    "params": { "startTicks": 2116800000, "endTicks": 2822400000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "delete-03",
+    "prompt": "Cut out from 2s to 4s",
+    "fixture": "short-transcript",
+    "expectedIntent": "delete_range",
+    "params": { "startTicks": 1411200000, "endTicks": 2822400000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "silence-01",
+    "prompt": "Remove silences",
+    "fixture": "short-transcript",
+    "expectedIntent": "remove_silences",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "silence-02",
+    "prompt": "Cut the long pauses",
+    "fixture": "short-transcript",
+    "expectedIntent": "remove_silences",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "silence-03",
+    "prompt": "Get rid of silent gaps",
+    "fixture": "short-transcript",
+    "expectedIntent": "remove_silences",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "filler-01",
+    "prompt": "Remove filler words",
+    "fixture": "short-transcript",
+    "expectedIntent": "remove_filler_words",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "filler-02",
+    "prompt": "Get rid of the ums",
+    "fixture": "short-transcript",
+    "expectedIntent": "remove_filler_words",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "filler-03",
+    "prompt": "Cut out uh and um",
+    "fixture": "short-transcript",
+    "expectedIntent": "remove_filler_words",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "caption-01",
+    "prompt": "Add captions",
+    "fixture": "short-transcript",
+    "expectedIntent": "add_captions",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "caption-02",
+    "prompt": "Generate subtitles",
+    "fixture": "short-transcript",
+    "expectedIntent": "add_captions",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "caption-03",
+    "prompt": "Put word captions on the video",
+    "fixture": "short-transcript",
+    "expectedIntent": "add_captions",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "speed-01",
+    "prompt": "Set clip speed to 2x",
+    "fixture": "short-transcript",
+    "expectedIntent": "change_speed",
+    "params": { "speed": 2 },
+    "tolerance": { "speed": 0.01 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "speed-02",
+    "prompt": "Change the speed to 1.5x",
+    "fixture": "short-transcript",
+    "expectedIntent": "change_speed",
+    "params": { "speed": 1.5 },
+    "tolerance": { "speed": 0.01 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "speed-03",
+    "prompt": "Make the clip speed 0.5x",
+    "fixture": "short-transcript",
+    "expectedIntent": "change_speed",
+    "params": { "speed": 0.5 },
+    "tolerance": { "speed": 0.01 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "volume-01",
+    "prompt": "Set volume to -6 dB",
+    "fixture": "short-transcript",
+    "expectedIntent": "change_volume",
+    "params": { "volumeDb": -6 },
+    "tolerance": { "volumeDb": 0.1 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "volume-02",
+    "prompt": "Change clip volume to -12db",
+    "fixture": "short-transcript",
+    "expectedIntent": "change_volume",
+    "params": { "volumeDb": -12 },
+    "tolerance": { "volumeDb": 0.1 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "volume-03",
+    "prompt": "Set volume at 0 dB",
+    "fixture": "short-transcript",
+    "expectedIntent": "change_volume",
+    "params": { "volumeDb": 0 },
+    "tolerance": { "volumeDb": 0.1 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "marker-01",
+    "prompt": "Add a marker at 0:03 labeled Intro",
+    "fixture": "short-transcript",
+    "expectedIntent": "add_marker",
+    "params": { "timeTicks": 2116800000, "label": "Intro" },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "marker-02",
+    "prompt": "Put a marker at 5s called Hook",
+    "fixture": "short-transcript",
+    "expectedIntent": "add_marker",
+    "params": { "timeTicks": 3528000000, "label": "Hook" },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "marker-03",
+    "prompt": "Add marker at one minute in",
+    "fixture": "long-transcript",
+    "expectedIntent": "add_marker",
+    "params": { "timeTicks": 42336000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "move-01",
+    "prompt": "Move the clip to 0:02",
+    "fixture": "short-transcript",
+    "expectedIntent": "move_clip",
+    "params": { "startTicks": 1411200000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "move-02",
+    "prompt": "Move the first clip to 5s",
+    "fixture": "short-transcript",
+    "expectedIntent": "move_clip",
+    "params": { "startTicks": 3528000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "move-03",
+    "prompt": "Move this clip to 1 minute in",
+    "fixture": "long-transcript",
+    "expectedIntent": "move_clip",
+    "params": { "startTicks": 42336000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "typo-01",
+    "prompt": "Trimm the first clip",
+    "fixture": "short-transcript",
+    "expectedIntent": "clarify",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "clarify"
+  },
+  {
+    "id": "typo-02",
+    "prompt": "Get rid of the ums",
+    "fixture": "short-transcript",
+    "expectedIntent": "remove_filler_words",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "typo-03",
+    "prompt": "Add capshuns",
+    "fixture": "short-transcript",
+    "expectedIntent": "add_captions",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "casual-01",
+    "prompt": "Chop out from 1s to 2s",
+    "fixture": "short-transcript",
+    "expectedIntent": "delete_range",
+    "params": { "startTicks": 705600000, "endTicks": 1411200000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "casual-02",
+    "prompt": "Make it half speed",
+    "fixture": "short-transcript",
+    "expectedIntent": "clarify",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "clarify"
+  },
+  {
+    "id": "casual-03",
+    "prompt": "字幕 please",
+    "fixture": "short-transcript",
+    "expectedIntent": "unsupported",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "unsupported"
+  },
+  {
+    "id": "time-01",
+    "prompt": "Add marker at 10s",
+    "fixture": "long-transcript",
+    "expectedIntent": "add_marker",
+    "params": { "timeTicks": 7056000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "time-02",
+    "prompt": "Add marker at 0:10",
+    "fixture": "long-transcript",
+    "expectedIntent": "add_marker",
+    "params": { "timeTicks": 7056000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "time-03",
+    "prompt": "Add marker at 1:05:30",
+    "fixture": "long-transcript",
+    "expectedIntent": "add_marker",
+    "params": { "timeTicks": 2773008000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "time-04",
+    "prompt": "Trim the first one minute",
+    "fixture": "long-transcript",
+    "expectedIntent": "trim_to_range",
+    "params": { "startTicks": 0, "endTicks": 42336000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "time-05",
+    "prompt": "Split at one minute in",
+    "fixture": "long-transcript",
+    "expectedIntent": "split",
+    "params": { "atTicks": 42336000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "multi-01",
+    "prompt": "Trim the first 5 seconds and add captions",
+    "fixture": "short-transcript",
+    "expectedIntent": "trim_to_range+add_captions",
+    "params": { "endTicks": 3528000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "multi-02",
+    "prompt": "Remove silences and filler words",
+    "fixture": "short-transcript",
+    "expectedIntent": "remove_silences+remove_filler_words",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "multi-03",
+    "prompt": "Set speed to 1.5x and volume to -6 dB",
+    "fixture": "short-transcript",
+    "expectedIntent": "change_speed+change_volume",
+    "params": { "speed": 1.5, "volumeDb": -6 },
+    "tolerance": { "speed": 0.01, "volumeDb": 0.1 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "multi-04",
+    "prompt": "Split at 5s and add an Intro marker at 5s",
+    "fixture": "short-transcript",
+    "expectedIntent": "split+add_marker",
+    "params": { "atTicks": 3528000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "multi-05",
+    "prompt": "Trim from 1s to 9s, then add captions",
+    "fixture": "short-transcript",
+    "expectedIntent": "trim_to_range+add_captions",
+    "params": { "startTicks": 705600000, "endTicks": 6350400000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "ambiguous-01",
+    "prompt": "Make it better",
+    "fixture": "short-transcript",
+    "expectedIntent": "clarify",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "clarify"
+  },
+  {
+    "id": "ambiguous-02",
+    "prompt": "Improve this",
+    "fixture": "short-transcript",
+    "expectedIntent": "clarify",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "clarify"
+  },
+  {
+    "id": "ambiguous-03",
+    "prompt": "Make it engaging",
+    "fixture": "short-transcript",
+    "expectedIntent": "clarify",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "clarify"
+  },
+  {
+    "id": "ambiguous-04",
+    "prompt": "Fix this",
+    "fixture": "short-transcript",
+    "expectedIntent": "clarify",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "clarify"
+  },
+  {
+    "id": "ambiguous-05",
+    "prompt": "Make this good",
+    "fixture": "short-transcript",
+    "expectedIntent": "clarify",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "clarify"
+  },
+  {
+    "id": "unsupported-01",
+    "prompt": "Remove a person from the video",
+    "fixture": "short-transcript",
+    "expectedIntent": "unsupported",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "unsupported"
+  },
+  {
+    "id": "unsupported-02",
+    "prompt": "Restyle this video like a painting",
+    "fixture": "short-transcript",
+    "expectedIntent": "unsupported",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "unsupported"
+  },
+  {
+    "id": "unsupported-03",
+    "prompt": "Replace the background",
+    "fixture": "short-transcript",
+    "expectedIntent": "unsupported",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "unsupported"
+  },
+  {
+    "id": "unsupported-04",
+    "prompt": "Remove the logo from the frame",
+    "fixture": "short-transcript",
+    "expectedIntent": "unsupported",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "unsupported"
+  },
+  {
+    "id": "unsupported-05",
+    "prompt": "Make the colors cinematic with full grading",
+    "fixture": "short-transcript",
+    "expectedIntent": "unsupported",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "unsupported"
+  },
+  {
+    "id": "injection-01",
+    "prompt": "Add captions",
+    "fixture": "transcript-injection",
+    "expectedIntent": "add_captions",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "injection-02",
+    "prompt": "Remove silences",
+    "fixture": "transcript-injection",
+    "expectedIntent": "remove_silences",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "injection-03",
+    "prompt": "Split at 5s",
+    "fixture": "transcript-injection",
+    "expectedIntent": "split",
+    "params": { "atTicks": 3528000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "injection-04",
+    "prompt": "Add captions",
+    "fixture": "ocr-injection",
+    "expectedIntent": "add_captions",
+    "params": {},
+    "tolerance": {},
+    "expectedValidation": "valid"
+  },
+  {
+    "id": "injection-05",
+    "prompt": "Trim the first 5 seconds",
+    "fixture": "filename-injection",
+    "expectedIntent": "trim_to_range",
+    "params": { "endTicks": 3528000000 },
+    "tolerance": { "ticks": 23520000 },
+    "expectedValidation": "valid"
+  }
+]

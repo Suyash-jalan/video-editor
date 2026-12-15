@@ -29,6 +29,61 @@ export function highlights(
   minSec = 15,
   maxSec = 60,
 ): Highlight[] {
+  if (context.selections?.length) {
+    if (context.selections.length !== count)
+      throw new Error(
+        'AI must select exactly the requested number of highlights',
+      );
+    const primary = context.timeline.tracks
+      .filter((t) => t.kind === 'video')
+      .sort((a, b) => a.order - b.order)[0];
+    const chosen = context.selections.map((selection) => {
+      const clip = context.timeline.clips.find(
+        (c) =>
+          c.trackId === primary?.id &&
+          c.assetId === selection.assetId &&
+          selection.startTicks >= c.inTicks &&
+          selection.endTicks <= c.outTicks,
+      );
+      if (
+        !clip ||
+        selection.assetId === context.referenceAssetId ||
+        selection.endTicks <= selection.startTicks
+      )
+        throw new Error(
+          'AI highlight must be contained in an edited primary video clip',
+        );
+      const startTicks = snapToFrame(
+        clip.startTicks + (selection.startTicks - clip.inTicks) / clip.speed,
+        context.timeline.settings.fps,
+      );
+      const endTicks = snapToFrame(
+        clip.startTicks + (selection.endTicks - clip.inTicks) / clip.speed,
+        context.timeline.settings.fps,
+      );
+      if (
+        endTicks - startTicks < minSec * TPS ||
+        endTicks - startTicks > maxSec * TPS
+      )
+        throw new Error(`AI highlight must last ${minSec}–${maxSec} seconds`);
+      return {
+        startTicks,
+        endTicks,
+        title: selection.title,
+        hook: selection.title,
+        reason: selection.reason,
+        score: 0,
+      };
+    });
+    const ordered = [...chosen].sort((a, b) => a.startTicks - b.startTicks);
+    if (
+      ordered.some(
+        (window, i) => i > 0 && window.startTicks < ordered[i - 1]!.endTicks,
+      )
+    )
+      throw new Error('AI highlights must not overlap');
+    return chosen;
+  }
   const total = duration(context.timeline),
     bucket = total / count;
   if (bucket < minSec * TPS)

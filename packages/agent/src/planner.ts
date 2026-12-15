@@ -23,7 +23,10 @@ import {
   type Range,
 } from './tools';
 import { creative, highlights } from './creative';
+import { ProviderRequestError } from './provider';
+import { commandOperations, decisionActions } from './commands';
 export interface Context {
+  selections?: Decision['selections'];
   scenes?:
     | {
         assetId: string;
@@ -38,6 +41,74 @@ export interface Context {
   analyses: { assetId: string; silences?: Range[] }[];
   referenceAssetId?: string;
 }
+export function clampDecisionRanges(
+  context: Context,
+  decision: Decision,
+  onClamp: (detail: string) => void = () => undefined,
+): Decision {
+  const maxFrameTicks = Math.ceil(
+    (2 * TPS * context.timeline.settings.fps.denominator) /
+      context.timeline.settings.fps.numerator,
+  );
+  const clampRange = <
+    T extends { assetId: string; startTicks: number; endTicks: number },
+  >(
+    item: T,
+    bounds: { startTicks: number; endTicks: number },
+    label: string,
+  ) => {
+    const startTicks = Math.max(bounds.startTicks, item.startTicks),
+      endTicks = Math.min(bounds.endTicks, item.endTicks),
+      startOverrun = Math.max(0, bounds.startTicks - item.startTicks),
+      endOverrun = Math.max(0, item.endTicks - bounds.endTicks);
+    if (startOverrun > maxFrameTicks || endOverrun > maxFrameTicks) return item;
+    if (startTicks !== item.startTicks || endTicks !== item.endTicks) {
+      onClamp(
+        `${label} ${item.assetId}: clamped ${item.startTicks}–${item.endTicks} to ${startTicks}–${endTicks}`,
+      );
+      return { ...item, startTicks, endTicks } as T;
+    }
+    return item;
+  };
+  const primary = context.timeline.tracks
+    .filter((track) => track.kind === 'video')
+    .sort((a, b) => a.order - b.order)[0];
+  const cuts = decision.cuts?.map((cut) => {
+    const asset = context.assets.find((item) => item.id === cut.assetId);
+    if (!asset || !primary) return cut;
+    const clips = context.timeline.clips.filter(
+      (clip) => clip.trackId === primary.id && clip.assetId === cut.assetId,
+    );
+    const candidate = clips.find(
+      (clip) => cut.endTicks >= clip.inTicks && cut.startTicks <= clip.outTicks,
+    );
+    return clampRange(
+      cut,
+      candidate
+        ? {
+            startTicks: candidate.inTicks,
+            endTicks: Math.min(candidate.outTicks, asset.durationTicks),
+          }
+        : { startTicks: 0, endTicks: asset.durationTicks },
+      'cut range',
+    );
+  });
+  const selections = decision.selections?.map((selection) => {
+    const asset = context.assets.find((item) => item.id === selection.assetId);
+    return asset
+      ? clampRange(
+          selection,
+          { startTicks: 0, endTicks: asset.durationTicks },
+          'selection',
+        )
+      : selection;
+  });
+  return {
+    ...decision,
+    ...(cuts ? { cuts } : {}),
+    ...(selections ? { selections } : {}),
+  };
+}
 export function planFor(
   prompt: string,
   decision: Decision,
@@ -46,6 +117,7 @@ export function planFor(
   return planSchema.parse({
     goal: prompt,
     assumptions: [
+      ...(decision.rationale ? [decision.rationale] : []),
       `Planner provider: ${provider}${provider === 'mock' ? ' (deterministic offline rules, not a live language model)' : ''}`,
       'Original footage is preserved; edits are proposed as one undoable group',
       'Cuts follow the first video track and ripple all linked tracks',
@@ -76,10 +148,43 @@ export function planFor(
   });
 }
 export function propose(context: Context, raw: unknown, maxOps = 500) {
-  const decision = decisionSchema.parse(raw),
-    ops: Op[] = [],
+  const parsed = decisionSchema.parse(raw),
+    decision = { ...parsed, actions: decisionActions(parsed) },
+    ops: Op[] = commandOperations(context, parsed.commands ?? []),
     warnings: string[] = [],
     timeline = context.timeline;
+  if (!decision.actions.length)
+    throw new ProviderRequestError(
+      'The planner did not select a supported edit command.',
+    );
+  if (parsed.commands?.some((command) => command.intent === 'clarify'))
+    throw new ProviderRequestError(
+      'The request needs clarification before an edit can be proposed.',
+    );
+  if (parsed.commands?.some((command) => command.intent === 'unsupported'))
+    throw new ProviderRequestError(
+      'The requested edit is unsupported by the available tools.',
+    );
+  const experimentalActions: Decision['actions'] = [
+    'shorts',
+    'highlights',
+    'semantic_cut',
+    'broll',
+    'remove_repeated',
+    'tighten_hook',
+  ];
+  if (
+    process.env.CUTLINE_EXPERIMENTAL_AUTONOMOUS_EDITS !== 'true' &&
+    decision.actions.some((action) => experimentalActions.includes(action))
+  )
+    throw new ProviderRequestError(
+      'This autonomous edit is experimental and disabled by default. Set CUTLINE_EXPERIMENTAL_AUTONOMOUS_EDITS=true on the server to enable it.',
+    );
+  if (decision.actions.includes('unsupported'))
+    throw new ProviderRequestError(
+      decision.rationale ||
+        'This request cannot be completed with the available footage and editing tools.',
+    );
   const primary = timeline.tracks
     .filter((t) => t.kind === 'video')
     .sort((a, b) => a.order - b.order)[0];
@@ -87,8 +192,66 @@ export function propose(context: Context, raw: unknown, maxOps = 500) {
     throw new Error(
       'Insert footage on a video track before asking for an edit',
     );
+  const primaryClips = timeline.clips.filter(
+      (clip) => clip.trackId === primary.id,
+    ),
+    hasTranscript =
+      primaryClips.length > 0 &&
+      primaryClips.every((clip) =>
+        context.transcripts.some(
+          (transcript) =>
+            transcript.assetId === clip.assetId && transcript.words.length > 0,
+        ),
+      ),
+    hasSilenceAnalysis =
+      primaryClips.length > 0 &&
+      primaryClips.every((clip) =>
+        context.analyses.some(
+          (analysis) =>
+            analysis.assetId === clip.assetId &&
+            analysis.silences !== undefined,
+        ),
+      );
+  if (decision.actions.includes('captions') && !hasTranscript)
+    throw new Error(
+      'Captions are unavailable because this footage has no completed timestamped transcript.',
+    );
+  if (decision.actions.includes('remove_fillers') && !hasTranscript)
+    throw new Error(
+      'Filler-word removal is unavailable because this footage has no completed timestamped transcript.',
+    );
+  if (decision.actions.includes('remove_silences') && !hasSilenceAnalysis)
+    throw new Error(
+      'Silence removal is unavailable because audio analysis has not completed.',
+    );
   const cuts: Range[] = [];
-  for (const clip of timeline.clips.filter((c) => c.trackId === primary.id)) {
+  if (decision.actions.includes('semantic_cut')) {
+    if (!decision.cuts?.length)
+      throw new Error('semantic_cut needs explicit source ranges and reasons');
+    for (const cut of decision.cuts) {
+      const asset = context.assets.find((a) => a.id === cut.assetId);
+      if (
+        !asset ||
+        cut.assetId === context.referenceAssetId ||
+        cut.endTicks <= cut.startTicks ||
+        cut.endTicks > asset.durationTicks
+      )
+        throw new Error('AI cut references an invalid asset or source range');
+      if (
+        !timeline.clips.some(
+          (c) =>
+            c.trackId === primary.id &&
+            c.assetId === cut.assetId &&
+            cut.startTicks >= c.inTicks &&
+            cut.endTicks <= c.outTicks,
+        )
+      )
+        throw new Error(
+          'AI cut must be contained in an inserted primary video clip',
+        );
+    }
+  }
+  for (const clip of primaryClips) {
     if (clip.assetId === context.referenceAssetId)
       throw new Error('Reference media cannot become output footage');
     const words =
@@ -96,6 +259,10 @@ export function propose(context: Context, raw: unknown, maxOps = 500) {
         [],
       analysis = context.analyses.find((a) => a.assetId === clip.assetId);
     const ranges: Range[] = [];
+    if (decision.actions.includes('semantic_cut'))
+      ranges.push(
+        ...(decision.cuts ?? []).filter((cut) => cut.assetId === clip.assetId),
+      );
     if (
       decision.actions.includes('remove_repeated') ||
       decision.actions.includes('tighten_hook')
@@ -231,7 +398,34 @@ export function propose(context: Context, raw: unknown, maxOps = 500) {
       warnings.push('No timestamped words available for caption generation');
   }
   draft = applyGroup(timeline, ops, context.assets).timeline;
-  const additions = creative({ ...context, timeline: draft }, decision);
+  if (decision.actions.includes('timeline_edit')) {
+    if (!decision.operations?.length && !ops.length)
+      throw new Error('timeline_edit needs explicit operations');
+    const allowed = new Set([
+      'splitClip',
+      'trimClip',
+      'moveClip',
+      'setClipProps',
+      'updateCaptionSegment',
+      'setCaptionStyle',
+      'setProjectSettings',
+      'addMarker',
+    ]);
+    for (const operation of decision.operations ?? []) {
+      if (!allowed.has(operation.type))
+        throw new Error(`AI operation ${operation.type} is not allowed`);
+    }
+    ops.push(...(decision.operations ?? []));
+    draft = applyGroup(timeline, ops, context.assets).timeline;
+  }
+  const additions = creative(
+    {
+      ...context,
+      timeline: draft,
+      ...(decision.selections ? { selections: decision.selections } : {}),
+    },
+    decision,
+  );
   ops.push(...additions.ops);
   warnings.push(...additions.warnings);
   draft = additions.timeline;

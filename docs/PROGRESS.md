@@ -4,7 +4,7 @@
 
 Cutline now provides local accounts/projects, resumable private uploads, durable indexing, a manual multitrack editor, reversible agent drafts, licensed project-library B-roll/music, captions, independent Short projects, final MP4 exports, diagnostics and measured benchmarks. README.md contains current startup and demo instructions.
 
-Phases 0–5 core gates passed locally. Phase 6's full offline scripted demo passed: forced upload failure/retry, draft plan/diff, reject B-roll action, accept three independent Shorts, commit main action, one-step undo/redo, and download the main MP4 plus three vertical MP4s. Real-model creative quality is not verified. Phase 7 includes actual three-hour ingest, process scaling and latency reports, tracing, diagnostics, security/dependency checks and updated CI. Its remaining limitations are itemized in KNOWN_GAPS.md.
+The original reliability work is organized into six phases in docs/RELIABILITY_PLAN.md. All six implementation cores are now present: optional ingest capabilities, shared provider handling, bounded planner repair, typed commands, 61 offline evaluation cases, and draft operation review/render previews. The final verification status is recorded in the reliability plan and the turn summary; Docker-backed integration, browser, live provider and production checks remain distinct from the unit/coverage and offline evaluation gates. Broader product limitations are itemized in KNOWN_GAPS.md.
 
 ## Latest checks
 

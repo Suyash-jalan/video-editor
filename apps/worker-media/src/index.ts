@@ -22,6 +22,11 @@ import {
 import { executeStage } from './stages';
 import { maintain } from './maintenance';
 import { startRenderWorker } from './render';
+import {
+  ingestAssetStatus,
+  ingestWarnings,
+  requiredIngestStage,
+} from './ingest-state';
 await configureTracing('cutline-worker-media');
 const log = createLogger('worker-media', process.env.LOG_LEVEL ?? 'info');
 const mongo = new MongoClient(
@@ -45,26 +50,54 @@ const get = async (id: string) => {
 async function schedule(asset: Asset) {
   const states = (asset.meta.stages ?? {}) as Record<
     string,
-    { status: string }
+    { status: string; error?: string; elapsedMs?: number }
   >;
-  if (ingestStages.every((stage) => states[stage]?.status === 'done')) {
-    await db
-      .collection('assets')
-      .updateOne({ id: asset.id }, { $set: { status: 'ready' } });
+  const status = ingestAssetStatus(states);
+  await db
+    .collection('assets')
+    .updateOne(
+      { id: asset.id },
+      { $set: { status, warnings: ingestWarnings(states) } },
+    );
+  if (
+    ingestStages.every((stage) =>
+      ['done', 'failed', 'skipped'].includes(states[stage]?.status ?? ''),
+    )
+  ) {
     await publish(events, {
       projectId: asset.projectId,
       type: 'ingest.done',
       payload: { assetId: asset.id },
     });
-    return;
   }
-  if (ingestStages.some((stage) => states[stage]?.status === 'failed'))
-    await db
-      .collection('assets')
-      .updateOne({ id: asset.id }, { $set: { status: 'failed' } });
   for (const stage of ingestStages) {
-    if (states[stage]?.status === 'done' || states[stage]?.status === 'failed')
+    if (
+      states[stage]?.status === 'done' ||
+      states[stage]?.status === 'failed' ||
+      states[stage]?.status === 'skipped'
+    )
       continue;
+    const unavailableDependency = dependencies[stage].find((dep) =>
+      ['failed', 'skipped'].includes(states[dep]?.status ?? ''),
+    );
+    if (unavailableDependency) {
+      states[stage] = requiredIngestStage(stage)
+        ? {
+            status: 'failed',
+            error: `Required dependency ${unavailableDependency} failed`,
+          }
+        : { status: 'skipped' };
+      await db.collection('assets').updateOne(
+        { id: asset.id },
+        {
+          $set: {
+            [`meta.stages.${stage}`]: states[stage],
+            warnings: ingestWarnings(states),
+          },
+        },
+      );
+      continue;
+    }
     if (dependencies[stage].every((dep) => states[dep]?.status === 'done'))
       await queue.add(
         stage,
@@ -116,7 +149,7 @@ const worker = new Worker<IngestJob>(
           { id: asset.id },
           {
             $set: {
-              status: 'ingesting',
+              status: 'processing',
               [`meta.stages.${stage}`]: { status: 'running' },
             },
           },
@@ -136,6 +169,7 @@ const worker = new Worker<IngestJob>(
               'audio',
               'waveform',
               'scenes',
+              'vision',
               'silences',
             ].includes(stage)
           )
@@ -175,12 +209,19 @@ const worker = new Worker<IngestJob>(
             { id: asset.id },
             {
               $set: {
-                status: 'failed',
+                status: ingestAssetStatus({
+                  ...states,
+                  [stage]: { status: 'failed', error: message },
+                }),
                 [`meta.stages.${stage}`]: {
                   status: 'failed',
                   error: message,
                   elapsedMs: Date.now() - started,
                 },
+                warnings: ingestWarnings({
+                  ...states,
+                  [stage]: { status: 'failed', error: message },
+                }),
               },
             },
           );
@@ -189,6 +230,10 @@ const worker = new Worker<IngestJob>(
             type: 'ingest.stage',
             payload: { assetId: asset.id, stage, error: message, pct: pct() },
           });
+          if (!requiredIngestStage(stage)) {
+            await schedule(await get(asset.id));
+            return;
+          }
           throw error;
         } finally {
           await rm(directory, { recursive: true, force: true });

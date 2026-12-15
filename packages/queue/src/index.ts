@@ -49,7 +49,7 @@ export const dependencies: Record<IngestStage, IngestStage[]> = {
   diarization: ['transcript'],
   scenes: ['probe'],
   vision: ['scenes'],
-  silences: ['transcript'],
+  silences: ['audio'],
   embeddings: ['transcript', 'vision'],
   summaries: ['embeddings', 'silences', 'diarization'],
 };

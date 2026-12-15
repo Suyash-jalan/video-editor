@@ -219,6 +219,13 @@ export function Editor({ project }: { project: Project }) {
           onTranscript={setTranscript}
         />
         <section>
+          <p
+            className="muted"
+            title="Timing, crop, fades, and audio can differ from the final FFmpeg output."
+          >
+            Browser preview is approximate. Use “Check exact output” on a draft
+            to render with FFmpeg.
+          </p>
           <Preview
             timeline={timeline}
             assets={assets}
@@ -370,6 +377,7 @@ export function Editor({ project }: { project: Project }) {
         busy={busy}
         zoom={zoom}
         draftDiff={draft?.diff}
+        baseTimeline={state?.timeline}
       />
     </div>
   );

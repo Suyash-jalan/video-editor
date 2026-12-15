@@ -5,6 +5,8 @@ import {
   uploadInitSchema,
   partRequestSchema,
   ingestStages,
+  assetCapabilities,
+  assetWarnings,
   type Asset,
 } from '@cutline/schema';
 import { Storage } from '@cutline/storage';
@@ -63,7 +65,14 @@ export async function registerMedia(
       .findOne({ id }, { projection: { _id: 0 } });
     if (!item) throw new ApiError(404, 'Asset not found');
     await store.project(user, item.projectId);
-    return item;
+    const stages = (item.meta.stages ?? {}) as Parameters<
+      typeof assetWarnings
+    >[0];
+    return {
+      ...item,
+      warnings: assetWarnings(stages),
+      capabilities: assetCapabilities(item),
+    };
   }
   app.post('/projects/:id/uploads', async (request, reply) => {
     const user = await owner(request),
@@ -206,7 +215,7 @@ export async function registerMedia(
         storageKey: row.key,
         durationTicks: 0,
         hasAudio: false,
-        status: 'ingesting',
+        status: 'processing',
         source: 'upload',
         checksum: head.ETag ?? '',
         meta: { name: row.name, contentType: row.contentType, stages: {} },
@@ -244,10 +253,17 @@ export async function registerMedia(
     const user = await owner(request),
       { id } = z.object({ id: z.string().uuid() }).parse(request.params);
     await store.project(user, id);
-    return store.db
+    const items = await store.db
       .collection<Asset>('assets')
       .find({ projectId: id }, { projection: { _id: 0 } })
       .toArray();
+    return items.map((item) => ({
+      ...item,
+      warnings: assetWarnings(
+        (item.meta.stages ?? {}) as Parameters<typeof assetWarnings>[0],
+      ),
+      capabilities: assetCapabilities(item),
+    }));
   });
   app.get('/assets/:id', async (request) => asset(request));
   app.get('/assets/:id/proxy-url', async (request) => {
@@ -310,6 +326,88 @@ export async function registerMedia(
     }
     if (!retried)
       throw new ApiError(409, 'Only failed indexing stages can be retried');
+    return { assetId: item.id, status: 'queued' };
+  });
+  app.post('/assets/:id/stages/:stage/retry', async (request) => {
+    const item = await asset(request),
+      { stage } = z
+        .object({ stage: z.enum(ingestStages) })
+        .parse(request.params),
+      states = (item.meta.stages ?? {}) as Record<string, { status: string }>;
+    if (states[stage]?.status !== 'failed')
+      throw new ApiError(409, `Stage ${stage} is not failed`);
+    queue ??= ingestQueue();
+    const jobId = `ingest-${item.id}-${stage}`;
+    const previous = await queue.getJob(jobId);
+    if (previous) {
+      const state = await previous.getState();
+      if (state === 'failed') await previous.retry();
+      else if (state === 'completed') {
+        await previous.remove();
+        await queue.add(
+          stage,
+          traced({ assetId: item.id, projectId: item.projectId, stage }),
+          { jobId },
+        );
+      } else throw new ApiError(409, `Stage ${stage} is already ${state}`);
+    } else {
+      await queue.add(
+        stage,
+        traced({ assetId: item.id, projectId: item.projectId, stage }),
+        { jobId },
+      );
+    }
+    await store.db
+      .collection('assets')
+      .updateOne(
+        { id: item.id },
+        { $set: { [`meta.stages.${stage}`]: { status: 'pending' } } },
+      );
+    return { assetId: item.id, stage, status: 'queued' };
+  });
+  app.post('/assets/:id/reanalyze', async (request) => {
+    const item = await asset(request);
+    if (!['ready', 'failed'].includes(item.status))
+      throw new ApiError(409, 'Wait for indexing to finish before reanalyzing');
+    queue ??= ingestQueue();
+    const stages = [
+      'transcript',
+      'diarization',
+      'vision',
+      'embeddings',
+      'summaries',
+    ] as const;
+    for (const stage of stages) {
+      const job = await queue.getJob(`ingest-${item.id}-${stage}`);
+      if (
+        job &&
+        ['active', 'waiting', 'delayed'].includes(await job.getState())
+      )
+        throw new ApiError(409, 'Analysis is already queued or running');
+    }
+    for (const stage of stages) {
+      const job = await queue.getJob(`ingest-${item.id}-${stage}`);
+      if (job) await job.remove();
+    }
+    await store.db.collection('assets').updateOne(
+      { id: item.id },
+      {
+        $set: {
+          status: 'processing',
+          ...Object.fromEntries(
+            stages.map((stage) => [
+              `meta.stages.${stage}`,
+              { status: 'pending' },
+            ]),
+          ),
+        },
+      },
+    );
+    await queue.add(
+      'schedule',
+      traced({ assetId: item.id, projectId: item.projectId }),
+      { jobId: `reanalyze-${item.id}-${randomUUID()}` },
+    );
     return { assetId: item.id, status: 'queued' };
   });
 }

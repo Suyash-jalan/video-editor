@@ -3,6 +3,15 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadEnvFile } from 'node:process';
 if (existsSync('.env')) loadEnvFile('.env');
+for (const kind of ['LLM', 'ASR', 'VISION']) {
+  if (
+    (process.env[`${kind}_PROVIDER`] ?? 'groq') === 'groq' &&
+    !process.env.GROQ_API_KEY
+  )
+    throw new Error(
+      'Set GROQ_API_KEY in .env before starting the AI editor. See .env.example.',
+    );
+}
 const venvPython = resolve(
   process.platform === 'win32'
     ? '.venv/Scripts/python.exe'
@@ -16,10 +25,6 @@ const commands = [
   [process.execPath, [pnpmCli, '--filter', '@cutline/api', 'dev']],
   [process.execPath, [pnpmCli, '--filter', '@cutline/web', 'dev']],
   [process.execPath, [pnpmCli, '--filter', '@cutline/worker-media', 'dev']],
-  [
-    process.env.PYTHON_PATH ?? 'python',
-    ['-u', resolve('apps/worker-ml/main.py')],
-  ],
 ];
 const children = [];
 let stopping = false;

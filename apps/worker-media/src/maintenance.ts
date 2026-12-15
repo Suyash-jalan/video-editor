@@ -34,7 +34,7 @@ export async function maintain(db: Db, storage: Storage) {
   for (const project of deleted) {
     const active = await db
       .collection('assets')
-      .countDocuments({ projectId: project.id, status: 'ingesting' });
+      .countDocuments({ projectId: project.id, status: 'processing' });
     if (active) continue;
     const prefix = `${project.ownerId}/${project.id}/`;
     // A Short uses immutable source objects. Retain this tombstone and its quota

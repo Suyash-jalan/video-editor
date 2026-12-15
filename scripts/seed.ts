@@ -117,7 +117,7 @@ try {
         storageKey: key,
         durationTicks: 90 * 705600000,
         hasAudio: true,
-        status: 'ingesting',
+        status: 'processing',
         source: 'generated',
         checksum,
         license: {

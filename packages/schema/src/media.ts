@@ -1,19 +1,77 @@
 import { z } from 'zod';
 import { identifier, tick, wordSchema } from './timeline';
-export const ingestStages = [
-  'probe',
-  'proxy',
-  'audio',
-  'waveform',
-  'transcript',
-  'diarization',
-  'scenes',
-  'vision',
-  'silences',
-  'embeddings',
-  'summaries',
-] as const;
-export type IngestStage = (typeof ingestStages)[number];
+export const ingestStageDefinitions = {
+  probe: { criticality: 'required' },
+  proxy: { criticality: 'required' },
+  audio: { criticality: 'required' },
+  waveform: { criticality: 'optional' },
+  transcript: { criticality: 'command' },
+  diarization: { criticality: 'optional' },
+  scenes: { criticality: 'optional' },
+  vision: { criticality: 'optional' },
+  silences: { criticality: 'optional' },
+  embeddings: { criticality: 'optional' },
+  summaries: { criticality: 'optional' },
+} as const;
+export const ingestStages = Object.keys(ingestStageDefinitions) as [
+  keyof typeof ingestStageDefinitions,
+  ...(keyof typeof ingestStageDefinitions)[],
+];
+export type IngestStage = keyof typeof ingestStageDefinitions;
+export type AssetStageState = {
+  status: 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+  error?: string;
+  elapsedMs?: number;
+};
+export type AssetWarning = {
+  stage: IngestStage;
+  code: string;
+  message: string;
+  retryable: boolean;
+};
+export type AssetCapabilities = {
+  canEdit: boolean;
+  canCaption: boolean;
+  canRemoveSilence: boolean;
+  canSearchVisual: boolean;
+};
+export function assetWarnings(
+  stages: Partial<Record<IngestStage, AssetStageState>> = {},
+): AssetWarning[] {
+  return ingestStages.flatMap((stage) => {
+    const state = stages[stage];
+    if (state?.status !== 'failed') return [];
+    const status = state.error?.match(/HTTP (401|403|429|5\d\d)/)?.[1];
+    return [
+      {
+        stage,
+        code: status ? `provider_http_${status}` : 'stage_failed',
+        message: state.error || `${stage} stage failed`,
+        retryable: status === '429' || (status !== '401' && status !== '403'),
+      },
+    ];
+  });
+}
+export function assetCapabilities(asset: {
+  kind: string;
+  proxyKey?: string | undefined;
+  meta: Record<string, unknown>;
+}): AssetCapabilities {
+  const states = (asset.meta.stages ?? {}) as Partial<
+    Record<IngestStage, AssetStageState>
+  >;
+  const transcript = states.transcript?.status === 'done';
+  return {
+    canEdit:
+      asset.kind !== 'audio' &&
+      Boolean(asset.proxyKey) &&
+      states.proxy?.status === 'done',
+    canCaption: transcript,
+    canRemoveSilence: states.silences?.status === 'done',
+    canSearchVisual:
+      states.scenes?.status === 'done' && states.vision?.status === 'done',
+  };
+}
 export const uploadInitSchema = z
   .object({
     name: z.string().min(1).max(512),
@@ -29,14 +87,14 @@ export const partRequestSchema = z
   .object({ checksum: z.string().regex(/^[A-Za-z0-9+/]{43}=$/) })
   .strict();
 export const stageSchema = z.object({
-  status: z.enum(['pending', 'running', 'done', 'failed']),
+  status: z.enum(['pending', 'running', 'done', 'failed', 'skipped']),
   elapsedMs: z.number().nonnegative().optional(),
   error: z.string().optional(),
 });
 export const transcriptSchema = z.object({
   assetId: identifier,
   projectId: identifier,
-  provider: z.enum(['mock', 'faster-whisper']),
+  provider: z.enum(['mock', 'faster-whisper', 'groq', 'none']),
   words: z.array(wordSchema),
   language: z.string(),
   note: z.string().optional(),

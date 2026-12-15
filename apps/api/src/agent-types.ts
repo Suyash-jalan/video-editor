@@ -18,7 +18,12 @@ export interface AgentRow {
   createdAt: string;
   provider: string;
   plan?: AgentPlan;
+  clarification?: { question: string; options: string[] };
+  alternatives?: string[];
   ops?: Op[];
+  originalOps?: Op[];
+  rejectedOperationIndexes?: number[];
+  dependencyRejectedIndexes?: number[];
   draft?: Timeline;
   diff?: ReturnType<typeof diff>;
   warnings?: string[];

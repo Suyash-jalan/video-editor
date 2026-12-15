@@ -71,7 +71,7 @@ export async function transcribe(
   assetId: string,
   projectId: string,
 ): Promise<Transcript> {
-  if ((process.env.ASR_PROVIDER ?? 'mock') === 'mock')
+  if ((process.env.ASR_PROVIDER ?? 'groq') === 'mock')
     return {
       assetId,
       projectId,
@@ -80,6 +80,10 @@ export async function transcribe(
       language: 'und',
       note: 'Mock provider: no speech recognition was performed. Select faster-whisper for actual word timestamps.',
     };
+  if ((process.env.ASR_PROVIDER ?? 'groq') === 'groq') {
+    const { groqTranscribe } = await import('./groq-asr');
+    return groqTranscribe(path, assetId, projectId);
+  }
   if (process.env.ASR_PROVIDER !== 'faster-whisper')
     throw new Error('Unsupported ASR_PROVIDER');
   const output = await run(process.env.PYTHON_PATH ?? 'python', [

@@ -29,7 +29,28 @@ export const assetSchema = z
     height: z.number().int().positive().optional(),
     fps: fpsSchema.optional(),
     hasAudio: z.boolean(),
-    status: z.enum(['uploaded', 'ingesting', 'ready', 'failed']),
+    status: z.enum(['processing', 'ready', 'failed']),
+    warnings: z
+      .array(
+        z
+          .object({
+            stage: z.string(),
+            code: z.string(),
+            message: z.string(),
+            retryable: z.boolean(),
+          })
+          .strict(),
+      )
+      .optional(),
+    capabilities: z
+      .object({
+        canEdit: z.boolean(),
+        canCaption: z.boolean(),
+        canRemoveSilence: z.boolean(),
+        canSearchVisual: z.boolean(),
+      })
+      .strict()
+      .optional(),
     source: z.enum(['upload', 'stock', 'generated']),
     license: z
       .object({
