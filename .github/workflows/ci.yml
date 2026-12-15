@@ -16,9 +16,9 @@ jobs:
       - run: pnpm test:coverage && pnpm build
       - run: docker compose up -d
       - run: echo "GROQ_API_KEY=${{ secrets.GROQ_API_KEY }}" > .env
+      - run: pnpm fixtures
       - run: pnpm run doctor
       - run: pnpm test:integration
-      - run: pnpm fixtures
       - run: pnpm test:media && pnpm test:render && pnpm test:agent && pnpm eval
       - run: pnpm exec playwright install --with-deps chromium
       - name: Start local app and seed demo
